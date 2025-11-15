@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SaveKaro - LinkedIn Saved Posts Analyzer</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        width: 500px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial,
+          sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 0;
+      }
+
+      .container {
+        padding: 25px;
+        background: white;
+        border-radius: 10px;
+        margin: 20px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+
+      .header h1 {
+        font-size: 24px;
+        color: #0a66c2;
+        font-weight: 700;
+      }
+
+      .description {
+        font-size: 14px;
+        color: #666;
+        line-height: 1.5;
+        margin-bottom: 20px;
+      }
+
+      .button-group {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+
+      button {
+        padding: 12px 16px;
+        background: #0a66c2;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 12px;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+
+      button:hover {
+        background: #084c8c;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 10px rgba(10, 102, 194, 0.3);
+      }
+
+      button:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      button:active {
+        transform: translateY(0);
+      }
+
+      .secondary-btn {
+        background: #f0f0f0;
+        color: #333;
+        border: 1px solid #ddd;
+      }
+
+      .secondary-btn:hover {
+        background: #e0e0e0;
+        box-shadow: none;
+      }
+
+      .tertiary-btn {
+        background: #ff9500;
+        color: white;
+      }
+
+      .tertiary-btn:hover {
+        background: #e68900;
+      }
+
+      .info-section {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 6px;
+        margin-bottom: 15px;
+        border-left: 4px solid #0a66c2;
+      }
+
+      .info-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: #0a66c2;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+      }
+
+      #count {
+        font-size: 18px;
+        font-weight: 700;
+        color: #0a66c2;
+      }
+
+      #status {
+        font-size: 13px;
+        color: #666;
+        line-height: 1.4;
+        margin-top: 10px;
+        padding: 10px;
+        background: white;
+        border-left: 4px solid #0a66c2;
+        border-radius: 4px;
+      }
+
+      .success {
+        border-left-color: #06a77d !important;
+        color: #06a77d !important;
+      }
+
+      .error {
+        border-left-color: #d73a49 !important;
+        color: #d73a49 !important;
+      }
+
+      .warning {
+        border-left-color: #f5a623 !important;
+        color: #f5a623 !important;
+      }
+
+      .footer {
+        font-size: 11px;
+        color: #999;
+        text-align: center;
+        margin-top: 15px;
+        padding-top: 15px;
+        border-top: 1px solid #eee;
+      }
+
+      .spinner {
+        display: inline-block;
+        animation: spin 1s linear infinite;
+      }
+
+      @keyframes spin {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🎯 SaveKaro</h1>
+      </div>
+
+      <div class="description">
+        AI-powered LinkedIn saved posts analyzer. Fetch, cache, and analyze your
+        saved posts with automatic syncing and deletion detection.
+      </div>
+
+      <div class="button-group">
+        <button
+          id="setupBtn"
+          title="Run one-time full setup to fetch all your saved posts"
+        >
+          🚀 Setup
+        </button>
+        <button
+          id="syncBtn"
+          class="secondary-btn"
+          title="Check for new and deleted posts"
+        >
+          🔄 Sync
+        </button>
+        <button
+          id="rescanBtn"
+          class="tertiary-btn"
+          title="Full rescan to detect all deletions"
+        >
+          🔍 Rescan
+        </button>
+      </div>
+
+      <div class="info-section">
+        <div class="info-title">Cached Posts</div>
+        <div id="count">Loading...</div>
+      </div>
+
+      <div id="status"></div>
+
+      <div class="footer">v1.0.0 • Made with ❤️ for LinkedIn professionals</div>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

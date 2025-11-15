@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "SaveKaro",
+  "version": "1.0.0",
+  "description": "AI-powered LinkedIn saved posts analyzer. Fetch, cache, and analyze your saved posts with automatic syncing.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "scripting",
+    "tabs",
+    "webRequest",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": ["https://www.linkedin.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.linkedin.com/my-items/saved-posts*"],
+      "js": ["content.js"],
+      "css": ["content.css"]
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SaveKaro - LinkedIn Saved Posts Analyzer"
+  },
+  "icons": {
+    "16": "images/linkedin_icon_1.png",
+    "48": "images/linkedin_icon_1.png",
+    "128": "images/linkedin_icon_1.png"
+  }
+}

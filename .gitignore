@@ -1,0 +1,86 @@
+# -------------------------
+# OS
+# -------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# -------------------------
+# Editor / IDE
+# -------------------------
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+.history/
+
+# -------------------------
+# Node / JS
+# -------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnp.*
+.cache/
+dist/
+build/
+out/
+release/
+*.tgz
+*.zip
+*.crx
+*.pem                # private key used to pack chrome extensions
+
+# -------------------------
+# Python (if used)
+# -------------------------
+.env
+.env.*
+.venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+pip-wheel-metadata/
+pip-log.txt
+htmlcov/
+.coverage
+.tox/
+
+# -------------------------
+# Test / tooling / browsers
+# -------------------------
+.playwright/
+.playwright-report/
+selenium-debug.log
+pytest_cache/
+coverage/
+.nyc_output/
+
+# -------------------------
+# Extension / project artifacts & secrets
+# -------------------------
+# Files produced during development/debugging or containing secrets
+*.log
+*.sqlite
+local_state/
+cookies/
+saved_posts_response.html
+saved_posts_full.html
+output_pages/
+*.secret
+*.key
+credentials.json
+config.local.json
+
+# -------------------------
+# Misc
+# -------------------------
+*.bak
+*.tmp
+*.swp
+*.lock
