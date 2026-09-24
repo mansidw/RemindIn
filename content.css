@@ -1,272 +1,190 @@
-/* content.css - SaveKaro Custom Setup UI Styling (FIXED) */
-
-/* Hide LinkedIn page during setup - more aggressive */
-body.SaveKaro-setup-mode {
-  margin: 0 !important;
-  padding: 0 !important;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
-  overflow: hidden !important;
-  width: 100% !important;
-  height: 100% !important;
-}
-
-body.SaveKaro-setup-mode > * {
-  display: none !important;
-  visibility: hidden !important;
-}
-
-body.SaveKaro-setup-mode .SaveKaro-setup-container {
-  display: flex !important;
-  visibility: visible !important;
-}
-
-/* Custom Setup Container */
-.SaveKaro-setup-container {
+#savekaro-panel {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  z-index: 999999;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483646;
+  width: 280px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1d2226;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
 }
 
-.SaveKaro-setup-content {
-  background: white;
-  border-radius: 20px;
-  padding: 60px 40px;
-  max-width: 500px;
-  width: 90%;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  text-align: center;
-  position: relative;
-  z-index: 1000000;
-}
-
-.SaveKaro-logo {
-  font-size: 48px;
-  margin-bottom: 20px;
-  animation: pulse 2s ease-in-out infinite;
-}
-
-.SaveKaro-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: #0a66c2;
-  margin-bottom: 10px;
-}
-
-.SaveKaro-subtitle {
-  font-size: 14px;
-  color: #666;
-  margin-bottom: 40px;
-  line-height: 1.5;
-}
-
-.SaveKaro-progress-section {
-  background: #f8f9fa;
-  border-radius: 12px;
-  padding: 30px;
-  margin-bottom: 30px;
-}
-
-.SaveKaro-loader {
-  width: 60px;
-  height: 60px;
-  margin: 0 auto 20px;
-  border: 4px solid #e0e0e0;
-  border-top: 4px solid #0a66c2;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.1);
-  }
-}
-
-.SaveKaro-status {
-  font-size: 16px;
-  font-weight: 600;
-  color: #0a66c2;
-  margin-bottom: 10px;
-}
-
-.SaveKaro-counter {
-  font-size: 24px;
-  font-weight: 700;
-  color: #0a66c2;
-  margin: 15px 0;
-}
-
-.SaveKaro-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
-  margin-top: 20px;
-  font-size: 12px;
-}
-
-.stat-item {
-  background: white;
-  padding: 15px;
-  border-radius: 8px;
-  border: 1px solid #e0e0e0;
-}
-
-.stat-value {
-  font-size: 18px;
-  font-weight: 700;
-  color: #0a66c2;
-  margin-bottom: 5px;
-}
-
-.stat-label {
-  color: #666;
-  font-size: 11px;
-  text-transform: uppercase;
-}
-
-.SaveKaro-activities {
-  max-height: 200px;
-  overflow-y: auto;
-  text-align: left;
-  margin-top: 20px;
-}
-
-.activity-item {
-  padding: 10px;
-  margin: 5px 0;
-  background: white;
-  border-left: 3px solid #0a66c2;
-  border-radius: 4px;
-  font-size: 12px;
-  color: #666;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  animation: slideIn 0.3s ease-out;
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-.activity-icon {
-  font-size: 14px;
-}
-
-.activity-text {
-  flex: 1;
-}
-
-.SaveKaro-complete {
-  animation: scaleIn 0.5s ease-out;
-}
-
-@keyframes scaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.complete-icon {
-  font-size: 60px;
-  margin-bottom: 20px;
-  animation: checkmark 0.6s ease-out;
-}
-
-@keyframes checkmark {
-  0% {
-    transform: scale(0) rotate(-45deg);
-  }
-  50% {
-    transform: scale(1.2);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.complete-message {
-  font-size: 18px;
-  font-weight: 700;
-  color: #06a77d;
-  margin-bottom: 10px;
-}
-
-.complete-details {
+.savekaro-panel-title {
   font-size: 13px;
-  color: #666;
-  margin-bottom: 30px;
+  font-weight: 700;
+  color: #0a66c2;
+  margin-bottom: 6px;
 }
 
-.cta-button {
-  background: #0a66c2;
-  color: white;
-  border: none;
-  padding: 14px 32px;
-  border-radius: 8px;
-  font-weight: 600;
+.savekaro-panel-status {
   font-size: 14px;
-  cursor: pointer;
-  transition: all 0.3s ease;
+  line-height: 1.4;
+  margin-bottom: 6px;
 }
 
-.cta-button:hover {
-  background: #084c8c;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(10, 102, 194, 0.3);
+.savekaro-panel-status.is-error {
+  color: #b42318;
 }
 
-.cta-button:active {
-  transform: translateY(0);
+.savekaro-panel-count {
+  font-size: 18px;
+  font-weight: 700;
 }
 
-.SaveKaro-activities::-webkit-scrollbar {
-  width: 6px;
+.savekaro-panel-note {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #667085;
 }
 
-.SaveKaro-activities::-webkit-scrollbar-track {
-  background: #f1f1f1;
-  border-radius: 10px;
-}
-
-.SaveKaro-activities::-webkit-scrollbar-thumb {
+.savekaro-panel-button {
+  margin-top: 10px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
   background: #0a66c2;
-  border-radius: 10px;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.SaveKaro-activities::-webkit-scrollbar-thumb:hover {
-  background: #084c8c;
+#savekaro-shelf-root {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(16, 32, 51, 0.28);
+  font-family: "Segoe UI", sans-serif;
+}
+
+.savekaro-shelf-panel {
+  position: relative;
+  width: min(420px, 100%);
+  margin-bottom: 12px;
+  padding: 22px 20px 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1d2226;
+  box-shadow: 0 18px 50px rgba(16, 32, 51, 0.28);
+  animation: savekaro-shelf-in 0.28s ease;
+}
+
+.savekaro-shelf-panel h2 {
+  margin: 0 28px 6px 0;
+  font-size: 18px;
+}
+
+.savekaro-shelf-panel p {
+  margin: 0 0 12px;
+  color: #5c6770;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.savekaro-shelf-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.savekaro-shelf-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.savekaro-shelf-choices button,
+.savekaro-shelf-actions button,
+.savekaro-text-btn {
+  border: 1px solid #d8dee6;
+  background: #fff;
+  border-radius: 10px;
+  padding: 10px 12px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.savekaro-shelf-choices button.is-selected,
+.savekaro-primary {
+  background: #0a66c2 !important;
+  border-color: #0a66c2 !important;
+  color: #fff !important;
+  font-weight: 650;
+}
+
+.savekaro-text-btn {
+  width: 100%;
+  background: transparent;
+  border-style: dashed;
+}
+
+.savekaro-field {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.savekaro-field input,
+.savekaro-field textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  box-sizing: border-box;
+  border: 1px solid #d8dee6;
+  border-radius: 10px;
+  padding: 10px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.savekaro-field textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.savekaro-shelf-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#savekaro-shelf-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: #102033;
+  color: #fff;
+  font: 13px "Segoe UI", sans-serif;
+}
+
+@keyframes savekaro-shelf-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

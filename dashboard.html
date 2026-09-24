@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SaveKaro</title>
+    <link rel="icon" href="images/savekaro_icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Raleway:ital,wght@0,100..900;1,100..900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="dashboard.css" />
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true">
+      <span class="orb orb-a"></span>
+      <span class="orb orb-b"></span>
+      <span class="orb orb-c"></span>
+    </div>
+    <header class="topbar">
+      <div class="brand">
+        <img src="images/savekaro_icon.png" alt="" width="40" height="40" />
+        <div>
+          <h1>SaveKaro</h1>
+          <p id="subtitle">Saved LinkedIn posts stored in this browser.</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="syncBtn" type="button">Sync recent</button>
+        <button id="setupBtn" class="primary" type="button">Fetch all saved posts</button>
+      </div>
+    </header>
+
+    <p id="status" class="status" role="status"></p>
+
+    <section id="stats" class="stats" aria-label="Library summary"></section>
+
+    <div class="toolbar">
+      <div class="layout-switch">
+        <span id="layoutPostsLabel" class="is-current">Posts</span>
+        <button
+          type="button"
+          id="layoutToggle"
+          class="layout-toggle"
+          role="switch"
+          aria-checked="false"
+          aria-labelledby="layoutPostsLabel layoutShelvesLabel"
+        >
+          <span class="layout-knob"></span>
+        </button>
+        <span id="layoutShelvesLabel">Shelves</span>
+      </div>
+      <button type="button" id="newShelfBtn" class="new-shelf-btn">New shelf</button>
+      <input id="search" type="search" placeholder="Search posts, authors, hashtags" />
+      <div class="views" role="tablist" aria-label="Group posts">
+        <button type="button" data-view="hashtag" class="active" role="tab" aria-selected="true">
+          Hashtags
+        </button>
+        <button type="button" data-view="author" role="tab" aria-selected="false">Authors</button>
+        <button type="button" data-view="all" role="tab" aria-selected="false">All posts</button>
+      </div>
+      <label class="removed-toggle">
+        <input id="showRemoved" type="checkbox" />
+        Show posts no longer saved
+      </label>
+    </div>
+
+    <main id="library"></main>
+
+    <div id="bookDialog" class="book-dialog" hidden>
+      <button type="button" class="book-dialog-backdrop" aria-label="Close post"></button>
+      <article class="book-open" role="dialog" aria-modal="true" aria-labelledby="bookTitle">
+        <button type="button" id="bookClose" class="book-close" aria-label="Close">×</button>
+        <p id="bookShelf" class="book-kicker"></p>
+        <h2 id="bookTitle"></h2>
+        <p id="bookHeadline" class="headline"></p>
+        <p id="bookBody"></p>
+        <form id="bookFiling" class="book-filing">
+          <label>
+            Shelf
+            <select id="bookShelfSelect"></select>
+          </label>
+          <div id="bookNewShelfFields" hidden>
+            <label>
+              New shelf name
+              <input id="bookNewShelfName" type="text" maxlength="60" />
+            </label>
+            <label>
+              What belongs on it
+              <input id="bookNewShelfAbout" type="text" maxlength="140" />
+            </label>
+          </div>
+          <label>
+            Why you saved it
+            <textarea id="bookNoteInput" rows="3" maxlength="400"></textarea>
+          </label>
+          <button type="submit" class="primary">Save</button>
+        </form>
+        <a id="bookLink" target="_blank" rel="noopener noreferrer">Open on LinkedIn</a>
+      </article>
+    </div>
+
+    <div id="shelfDialog" class="book-dialog" hidden>
+      <button type="button" class="book-dialog-backdrop" id="shelfDialogBackdrop" aria-label="Close shelf editor"></button>
+      <form class="book-open shelf-editor" id="shelfForm">
+        <button type="button" id="shelfDialogClose" class="book-close" aria-label="Close">×</button>
+        <h2 id="shelfDialogTitle">New shelf</h2>
+        <label>
+          Name
+          <input id="shelfNameInput" type="text" maxlength="60" required />
+        </label>
+        <label>
+          What belongs here
+          <input id="shelfAboutInput" type="text" maxlength="140" />
+        </label>
+        <p id="shelfDeleteWarn" class="shelf-warn" hidden>
+          Posts on this shelf return to The Side Table. The posts themselves stay in your library.
+        </p>
+        <div class="shelf-editor-actions">
+          <button type="button" id="shelfDeleteBtn" class="danger-text" hidden>Delete shelf</button>
+          <button type="submit" class="primary" id="shelfSaveBtn">Save shelf</button>
+        </div>
+      </form>
+    </div>
+
+    <script src="db.js"></script>
+    <script src="dashboard.js"></script>
+  </body>
+</html>

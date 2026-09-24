@@ -1,413 +1,271 @@
-// content.js - SaveKaro Content Script (FIXED - PROPER INFINITE SCROLL)
-// The key: LinkedIn uses a feed container with Intersection Observer
-// We need to scroll THAT container, not the window
-
 (async () => {
+  if (window.__saveKaroRunning) return;
+  window.__saveKaroRunning = true;
+
+  const params = new URLSearchParams(window.location.search);
+  const mode = params.has("SaveKaro_setup")
+    ? "setup"
+    : params.has("SaveKaro_sync")
+      ? "sync"
+      : null;
+
+  if (!mode) return;
+
+  const fullScrape = mode === "setup";
+  const maxIterations = fullScrape ? 200 : 25;
+  const maxQuietRounds = fullScrape ? 8 : 4;
+  const seen = new Map();
+
+  const panel = createPanel(fullScrape);
+  document.body.appendChild(panel);
+
   try {
-    console.log("SaveKaro: Content script injected");
+    await delay(1500);
+    await send({ action: "scrapeStarted", mode });
+    setPanel(panel, "Reading saved posts…", 0);
 
-    const urlParams = new URLSearchParams(window.location.search);
-    const isSetupMode = urlParams.has("SaveKaro_setup");
+    let quietRounds = 0;
+    let iteration = 0;
 
-    console.log("SaveKaro: Setup mode?", isSetupMode);
+    while (iteration < maxIterations && quietRounds < maxQuietRounds) {
+      iteration += 1;
+      scrollFeed();
+      await delay(1600);
+      await clickShowMore();
+      await expandSnippets(6);
 
-    // ==================== HELPER FUNCTIONS ====================
+      const posts = extractPosts(document);
+      let added = 0;
+      const batch = [];
 
-    function getActivityUrns() {
-      // Method 1: Try main selector
-      let urnDivs = document.querySelectorAll("div[data-chameleon-result-urn]");
-      console.log(
-        `SaveKaro DEBUG: data-chameleon-result-urn found: ${urnDivs.length}`
+      for (const post of posts) {
+        const previous = seen.get(post.urn);
+        const richer =
+          !previous ||
+          (post.text || "").length > (previous.text || "").length ||
+          (!previous.authorName && post.authorName);
+        if (richer) {
+          if (!previous) added += 1;
+          seen.set(post.urn, post);
+          batch.push(post);
+        }
+      }
+
+      if (batch.length) {
+        await send({ action: "upsertPosts", posts: batch, source: mode });
+      }
+
+      if (added > 0) quietRounds = 0;
+      else quietRounds += 1;
+
+      setPanel(
+        panel,
+        added > 0
+          ? `Saved ${added} new posts`
+          : `No new posts (${quietRounds}/${maxQuietRounds})`,
+        seen.size
       );
-
-      const urns = Array.from(urnDivs)
-        .map((div) => div.getAttribute("data-chameleon-result-urn"))
-        .filter((urn) => urn && urn.startsWith("urn:li:activity"));
-
-      console.log(`SaveKaro DEBUG: Extracted ${urns.length} valid URNs`);
-      return urns;
+      await send({ action: "scrapeProgress", mode, found: seen.size });
     }
 
-    // ==================== FIND THE ACTUAL FEED CONTAINER ====================
-    function findFeedContainer() {
-      // LinkedIn's feed is typically in one of these containers
-      const selectors = [
-        'div[role="main"]', // Primary content area
-        "main", // HTML main element
-        '[class*="scaffold-layout__main"]', // LinkedIn's main content
-        '[class*="feed-container"]', // Feed specific
-      ];
-
-      for (const selector of selectors) {
-        const container = document.querySelector(selector);
-        if (container && container.scrollHeight > container.clientHeight) {
-          console.log(
-            `SaveKaro DEBUG: Found scrollable container: ${selector}`
-          );
-          console.log(
-            `SaveKaro DEBUG: ScrollHeight: ${container.scrollHeight}, ClientHeight: ${container.clientHeight}`
-          );
-          return container;
-        }
-      }
-
-      console.log(
-        "SaveKaro DEBUG: No scrollable container found, using window"
-      );
-      return window;
-    }
-
-    async function performSmartScroll() {
-      console.log("SaveKaro DEBUG: Starting smart scroll sequence");
-
-      const feedContainer = findFeedContainer();
-      let scrollElement =
-        feedContainer === window ? document.documentElement : feedContainer;
-
-      // Get initial scroll position
-      const initialScrollTop = scrollElement.scrollTop;
-      console.log(
-        `SaveKaro DEBUG: Initial scroll position: ${initialScrollTop}`
-      );
-
-      // Scroll to bottom
-      if (feedContainer === window) {
-        window.scrollTo(0, document.body.scrollHeight);
-      } else {
-        scrollElement.scrollTop = scrollElement.scrollHeight;
-      }
-
-      console.log(
-        `SaveKaro DEBUG: Scrolled to bottom. New position: ${scrollElement.scrollTop}`
-      );
-
-      // Wait for content to load (important: give time for intersection observer to trigger)
-      await new Promise((resolve) => setTimeout(resolve, 4000));
-
-      // If nothing loaded, try scrolling up and down to trigger lazy loading
-      if (scrollElement.scrollTop === initialScrollTop) {
-        console.log(
-          "SaveKaro DEBUG: Position unchanged, trying aggressive scroll technique"
-        );
-
-        // Scroll up a bit
-        scrollElement.scrollTop = Math.max(0, scrollElement.scrollTop - 500);
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-
-        // Scroll back down
-        scrollElement.scrollTop = scrollElement.scrollHeight;
-        console.log("SaveKaro DEBUG: Performed aggressive scroll");
-
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-      }
-    }
-
-    async function clickShowMoreBtn() {
-      // Try multiple selectors for the button
-      let button = null;
-
-      const selectors = [
-        'button[class*="scaffold-finite-scroll__load-button"]',
-        'button[aria-label*="Show more"]',
-        '[role="button"][class*="load-button"]',
-        'button:not([disabled])[class*="show"]',
-      ];
-
-      for (const selector of selectors) {
-        try {
-          button = document.querySelector(selector);
-          if (button) {
-            console.log(
-              `SaveKaro DEBUG: Button found with selector: ${selector}`
-            );
-            break;
-          }
-        } catch (e) {
-          console.log(`SaveKaro DEBUG: Selector error ${selector}:`, e);
-        }
-      }
-
-      // Fallback: text-based search
-      if (!button) {
-        const buttons = Array.from(document.querySelectorAll("button"));
-        button = buttons.find((btn) =>
-          btn.textContent.toLowerCase().includes("show more")
-        );
-        if (button) {
-          console.log("SaveKaro DEBUG: Button found via text search");
-        }
-      }
-
-      if (button && !button.disabled && button.offsetParent !== null) {
-        console.log("SaveKaro DEBUG: Button is clickable, attempting click");
-        try {
-          button.click();
-          console.log("SaveKaro DEBUG: Button clicked successfully");
-          await new Promise((resolve) => setTimeout(resolve, 3000));
-          return true;
-        } catch (e) {
-          console.log("SaveKaro DEBUG: Error clicking button:", e);
-        }
-      }
-
-      console.log(
-        "SaveKaro DEBUG: Show more button not found or not clickable"
-      );
-      return false;
-    }
-
-    // ==================== CUSTOM UI FUNCTIONS ====================
-
-    function createSetupUI() {
-      const container = document.createElement("div");
-      container.className = "SaveKaro-setup-container";
-      container.id = "SaveKaro-setup-ui";
-
-      container.innerHTML = `
-        <div class="SaveKaro-setup-content">
-          <div class="SaveKaro-logo">🎯</div>
-          <h1 class="SaveKaro-title">SaveKaro Setup</h1>
-          <p class="SaveKaro-subtitle">Fetching all your LinkedIn saved posts...</p>
-          
-          <div class="SaveKaro-progress-section">
-            <div class="SaveKaro-loader"></div>
-            <div class="SaveKaro-status" id="SaveKaro-status">Initializing...</div>
-            <div class="SaveKaro-counter" id="SaveKaro-counter">0</div>
-            
-            <div class="SaveKaro-stats">
-              <div class="stat-item">
-                <div class="stat-value" id="stat-posts">0</div>
-                <div class="stat-label">Posts Found</div>
-              </div>
-              <div class="stat-item">
-                <div class="stat-value" id="stat-time">0s</div>
-                <div class="stat-label">Elapsed Time</div>
-              </div>
-            </div>
-            
-            <div class="SaveKaro-activities" id="SaveKaro-activities"></div>
-          </div>
-        </div>
-      `;
-
-      return container;
-    }
-
-    function updateUIProgress(posts, status, startTime) {
-      const statusEl = document.getElementById("SaveKaro-status");
-      const counterEl = document.getElementById("SaveKaro-counter");
-      const postsEl = document.getElementById("stat-posts");
-      const timeEl = document.getElementById("stat-time");
-
-      if (statusEl) statusEl.textContent = status;
-      if (counterEl) counterEl.textContent = posts;
-      if (postsEl) postsEl.textContent = posts;
-
-      const elapsed = Math.floor((Date.now() - startTime) / 1000);
-      if (timeEl) timeEl.textContent = elapsed + "s";
-    }
-
-    function addActivityLog(message, icon = "📌") {
-      const activitiesEl = document.getElementById("SaveKaro-activities");
-      if (activitiesEl) {
-        const item = document.createElement("div");
-        item.className = "activity-item";
-        item.innerHTML = `
-          <span class="activity-icon">${icon}</span>
-          <span class="activity-text">${message}</span>
-        `;
-        activitiesEl.appendChild(item);
-        activitiesEl.scrollTop = activitiesEl.scrollHeight;
-      }
-    }
-
-    function showCompletionUI(totalPosts) {
-      const content = document.querySelector(".SaveKaro-setup-content");
-      if (content) {
-        content.classList.add("SaveKaro-complete");
-        content.innerHTML = `
-          <div class="complete-icon">✅</div>
-          <div class="complete-message">Setup Complete!</div>
-          <div class="complete-details">
-            Successfully fetched <strong>${totalPosts}</strong> saved posts
-          </div>
-          <button class="cta-button" id="SaveKaro-finish-btn">
-            🎉 Done - Close Tab
-          </button>
-        `;
-
-        document
-          .getElementById("SaveKaro-finish-btn")
-          .addEventListener("click", () => {
-            window.close();
-          });
-      }
-    }
-
-    // ==================== MAIN SETUP LOGIC ====================
-
-    if (isSetupMode) {
-      console.log("SaveKaro: Setup mode ACTIVATED");
-
-      // Wait for DOM to be ready
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-
-      // Hide LinkedIn UI and show custom UI
-      document.documentElement.style.overflow = "hidden";
-      document.body.classList.add("SaveKaro-setup-mode");
-
-      const setupUI = createSetupUI();
-      document.body.appendChild(setupUI);
-
-      console.log("SaveKaro: Custom UI injected");
-
-      const startTime = Date.now();
-      const allUrnsSet = new Set();
-
-      let noNewPostsCount = 0;
-      let iterations = 0;
-      const maxIterations = 200;
-      const maxNoNewPostsConsecutive = 10; // Increased to be more patient
-
-      addActivityLog("Connecting to LinkedIn...", "🔗");
-      updateUIProgress(0, "Starting scrape...", startTime);
-
-      // Full scrape
-      while (
-        iterations < maxIterations &&
-        noNewPostsCount < maxNoNewPostsConsecutive
-      ) {
-        iterations++;
-
-        console.log(`\n=== ITERATION ${iterations} ===`);
-
-        // Perform smart scroll (finds the right container)
-        await performSmartScroll();
-
-        updateUIProgress(
-          allUrnsSet.size,
-          `Scrolling... (${iterations})`,
-          startTime
-        );
-        addActivityLog(`Scroll attempt ${iterations}...`, "📜");
-
-        // Try button as backup
-        const clicked = await clickShowMoreBtn();
-        if (clicked) {
-          addActivityLog('✓ Clicked "Show more" button', "🔄");
-          noNewPostsCount = 0;
-        }
-
-        // Get current URNs
-        const currUrns = getActivityUrns();
-
-        // Record size before adding
-        const sizeBeforeAdd = allUrnsSet.size;
-
-        // Add URNs to set
-        currUrns.forEach((urn) => allUrnsSet.add(urn));
-
-        // Calculate new URNs
-        const newUrnsInThisScroll = allUrnsSet.size - sizeBeforeAdd;
-
-        console.log(
-          `SaveKaro DEBUG: Current viewport URNs: ${currUrns.length}, Size before: ${sizeBeforeAdd}, Size after: ${allUrnsSet.size}`
-        );
-        console.log(
-          `SaveKaro DEBUG: Current URNs fetched: ${currUrns.join(",")}`
-        );
-
-        if (newUrnsInThisScroll > 0) {
-          noNewPostsCount = 0;
-
-          updateUIProgress(
-            allUrnsSet.size,
-            `Found ${newUrnsInThisScroll} new posts!`,
-            startTime
-          );
-          addActivityLog(
-            `✓ Loaded ${newUrnsInThisScroll} new posts (Total: ${allUrnsSet.size})`,
-            "✨"
-          );
-
-          console.log(
-            `SaveKaro: New posts found: ${newUrnsInThisScroll}, Total accumulated: ${allUrnsSet.size}`
-          );
-        } else {
-          noNewPostsCount++;
-          console.log(
-            `SaveKaro: No new posts. Count: ${noNewPostsCount}/${maxNoNewPostsConsecutive}`
-          );
-          updateUIProgress(
-            allUrnsSet.size,
-            `No new posts (${
-              maxNoNewPostsConsecutive - noNewPostsCount
-            } checks left)`,
-            startTime
-          );
-          addActivityLog(
-            `No new posts (${noNewPostsCount}/${maxNoNewPostsConsecutive})`,
-            "⏳"
-          );
-
-          if (noNewPostsCount >= maxNoNewPostsConsecutive) {
-            console.log("SaveKaro: Reached end - stopping");
-            addActivityLog("End of posts reached! 🎉", "🎉");
-            break;
-          }
-        }
-      }
-
-      // Convert Set to Array
-      const allUrnsArray = Array.from(allUrnsSet);
-
-      console.log(`\n=== SCRAPING FINISHED ===`);
-      console.log(`Total URNs: ${allUrnsArray.length}`);
-      console.log(`Total Iterations: ${iterations}`);
-      console.log(`Final URN List:`, allUrnsArray);
-
-      // Send data to background
-      chrome.runtime.sendMessage(
-        {
-          action: "setupComplete",
-          data: allUrnsArray,
-        },
-        (response) => {
-          console.log("SaveKaro: Background response:", response);
-        }
-      );
-
-      updateUIProgress(allUrnsArray.length, "Finalizing...", startTime);
-      addActivityLog("All posts fetched successfully!", "🎉");
-
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-
-      showCompletionUI(allUrnsArray.length);
-
-      setTimeout(() => {
-        window.history.replaceState(
-          {},
-          document.title,
-          "https://www.linkedin.com/my-items/saved-posts/"
-        );
-        window.close();
-      }, 4000);
-    } else {
-      console.log("SaveKaro: Normal mode");
-      chrome.storage.local.get(["allPostsUrns", "setupComplete"], (result) => {
-        if (result.setupComplete && result.allPostsUrns) {
-          console.log(
-            `SaveKaro: Using cached ${result.allPostsUrns.length} posts`
-          );
-        }
-      });
-    }
-  } catch (error) {
-    console.error("SaveKaro: FATAL ERROR:", error);
-    alert("SaveKaro Error: " + error.message);
-    chrome.runtime.sendMessage({
-      action: "scrapingError",
-      error: error.message,
+    const finished = await send({
+      action: "setupFinished",
+      mode,
+      seenUrns: Array.from(seen.keys()),
     });
+
+    if (finished?.skipped) {
+      setPanel(panel, "No posts found. Stay on the saved-posts page while logged in.", seen.size, true);
+      return;
+    }
+
+    showDone(panel, seen.size, fullScrape);
+  } catch (error) {
+    console.error("SaveKaro:", error);
+    setPanel(panel, error.message || "Scrape failed", seen.size, true);
+    await send({ action: "scrapingError", error: error.message || "Scrape failed" });
   }
 })();
+
+function extractPosts(root) {
+  const cards = root.querySelectorAll("[data-chameleon-result-urn]");
+  const posts = [];
+
+  cards.forEach((card) => {
+    const urn = card.getAttribute("data-chameleon-result-urn");
+    if (!urn || !urn.startsWith("urn:li:activity")) return;
+
+    const authorLink = card.querySelector(
+      ".entity-result__content-actor a[href*='/in/'], .entity-result__content-actor a[href*='%2Fin%2F']"
+    );
+    const visibleName = authorLink?.querySelector("span[aria-hidden='true']");
+    const image = card.querySelector(".entity-result__content-image img, img[alt]");
+    const authorName = clean(visibleName?.textContent || image?.getAttribute("alt") || "");
+
+    const headlineNode = card.querySelector(
+      ".entity-result__content-actor .t-14.t-black.t-normal"
+    );
+    const summary = card.querySelector("[class*='entity-result__content-summary']");
+    const text = summary ? cleanBlock(summary.innerText).replace(/…?\s*see more\s*$/i, "") : "";
+
+    const postLink = Array.from(card.querySelectorAll("a[href]")).find((anchor) => {
+      const href = anchor.href || "";
+      return href.includes(urn) || href.includes(encodeURIComponent(urn));
+    });
+
+    posts.push({
+      urn,
+      url: postLink?.href || `https://www.linkedin.com/feed/update/${urn}/`,
+      authorName,
+      authorProfileUrl: authorLink?.href || "",
+      headline: clean(headlineNode?.textContent || ""),
+      text,
+      hashtags: extractHashtags(text),
+      capturedAt: Date.now(),
+    });
+  });
+
+  return posts;
+}
+
+function extractHashtags(text) {
+  const tags = new Set();
+  for (const match of text.matchAll(/#([\p{L}\p{N}_]+)/gu)) {
+    tags.add(match[1]);
+  }
+  return Array.from(tags);
+}
+
+function clean(value) {
+  return (value || "").replace(/\s+/g, " ").trim();
+}
+
+function cleanBlock(value) {
+  return (value || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+function scrollFeed() {
+  const feed = document.querySelector(".scaffold-finite-scroll__content");
+  window.scrollBy(0, Math.round(window.innerHeight * 0.9));
+
+  let node = feed || document.scrollingElement;
+  while (node && node !== document.documentElement) {
+    if (node.scrollHeight > node.clientHeight + 40) {
+      node.scrollTop = node.scrollHeight;
+    }
+    node = node.parentElement;
+  }
+
+  window.scrollTo(0, document.documentElement.scrollHeight);
+}
+
+async function clickShowMore() {
+  const selectors = [
+    "button.scaffold-finite-scroll__load-button",
+    'button[aria-label*="Show more results"]',
+    'button[aria-label*="Show more"]',
+  ];
+
+  let button = null;
+  for (const selector of selectors) {
+    button = document.querySelector(selector);
+    if (button) break;
+  }
+
+  if (!button) {
+    button = Array.from(document.querySelectorAll("button")).find((candidate) =>
+      /show more/i.test(candidate.textContent || "")
+    );
+  }
+
+  if (!button || button.disabled || button.offsetParent === null) return false;
+  button.click();
+  await delay(1800);
+  return true;
+}
+
+async function expandSnippets(limit) {
+  const buttons = Array.from(
+    document.querySelectorAll(
+      "button.reusable-search-show-more-link, button[aria-label^='See more']"
+    )
+  ).slice(0, limit);
+
+  for (const button of buttons) {
+    button.click();
+    await delay(250);
+  }
+}
+
+function createPanel(fullScrape) {
+  const panel = document.createElement("aside");
+  panel.id = "savekaro-panel";
+  panel.innerHTML = `
+    <div class="savekaro-panel-title">SaveKaro</div>
+    <div class="savekaro-panel-status">Starting…</div>
+    <div class="savekaro-panel-count">0 posts</div>
+    <div class="savekaro-panel-note">${
+      fullScrape
+        ? "Full fetch. Leave this tab open."
+        : "Checking the latest saved posts."
+    }</div>
+  `;
+  return panel;
+}
+
+function setPanel(panel, status, count, isError) {
+  const statusNode = panel.querySelector(".savekaro-panel-status");
+  const countNode = panel.querySelector(".savekaro-panel-count");
+  if (statusNode) {
+    statusNode.textContent = status;
+    statusNode.classList.toggle("is-error", Boolean(isError));
+  }
+  if (countNode) countNode.textContent = `${count} posts`;
+}
+
+function showDone(panel, count, fullScrape) {
+  panel.innerHTML = "";
+  const title = document.createElement("div");
+  title.className = "savekaro-panel-title";
+  title.textContent = "SaveKaro";
+
+  const status = document.createElement("div");
+  status.className = "savekaro-panel-status";
+  status.textContent = fullScrape ? "All saved posts stored." : "Recent posts stored.";
+
+  const countNode = document.createElement("div");
+  countNode.className = "savekaro-panel-count";
+  countNode.textContent = `${count} posts`;
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "savekaro-panel-button";
+  button.textContent = "Open library";
+  button.addEventListener("click", () => {
+    send({ action: "openDashboard" });
+  });
+
+  panel.append(title, status, countNode, button);
+  send({ action: "openDashboard" });
+}
+
+function send(message) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(message, (response) => {
+      if (chrome.runtime.lastError) {
+        resolve(null);
+        return;
+      }
+      resolve(response);
+    });
+  });
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

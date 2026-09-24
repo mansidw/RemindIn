@@ -1,82 +1,57 @@
-# SaveKaro - LinkedIn Saved Posts Analyzer
+# SaveKaro
 
-🎯 AI-powered Chrome extension to fetch, cache, and analyze your LinkedIn saved posts with automatic syncing.
+Chrome extension that stores your LinkedIn saved posts in this browser and lets you file them on shelves.
 
 ## Features
 
-✅ **One-time Full Setup** - Fetch all your saved posts at once
-✅ **Automatic Delta Sync** - Hourly checks for new posts
-✅ **Persistent Caching** - Instant access to cached posts
-✅ **Manual Sync Option** - Check for new posts on demand
-✅ **Privacy-First** - All data stored locally
-✅ **Human-like Behavior** - Mimics natural user activity
+- **Library tab** — The toolbar icon opens SaveKaro. Posts can be grouped by hashtag, author, or listed all together.
+- **Fetch all saved posts** — Opens your LinkedIn saved-posts page, scrolls it, and stores each card (author, headline, text, hashtags, and link).
+- **Sync recent** — A shorter pass over the latest saved posts. It adds what it sees and does not remove older posts.
+- **Shelves** — A switch in the library changes the view from a post list to shelves. Posts sit on the ledge like books. Open a book to read it.
+- **The Side Table** — Posts that are not on a shelf yet. Open a book to choose a shelf, create one, and write why you saved it.
+- **Shelf editing** — Create a shelf, rename it, change its description, or delete it. Deleting a shelf returns its books to The Side Table. The posts stay in the library.
+- **Save on LinkedIn** — Clicking Save on a LinkedIn post opens a small panel. Pick a shelf or create one, then add a short note about why the post is worth keeping.
+- **Local storage** — Posts and shelves stay in this browser. The library reads that store and does not call LinkedIn on its own.
 
 ## Installation
 
-1. Clone or download this repository
-2. Open Chrome and go to `chrome://extensions/`
-3. Enable "Developer mode" (top right)
-4. Click "Load unpacked" and select this folder
-5. The SaveKaro extension should now appear in your extensions
+1. Clone or download this repository.
+2. Open Chrome and go to `chrome://extensions/`.
+3. Turn on **Developer mode**.
+4. Click **Load unpacked** and select this folder.
+5. If SaveKaro was already loaded, click the reload icon on its card.
 
 ## Usage
 
-### First-time Setup
+1. Sign in to LinkedIn in that browser.
+2. Click the SaveKaro toolbar icon.
+3. Click **Fetch all saved posts** and leave that LinkedIn tab open until the corner panel says the fetch is done.
+4. Use the **Posts / Shelves** switch to move between the list and the shelves.
+5. On a shelf, click a book to read the post, change its shelf, or edit the note.
+6. Click **New shelf** to create an empty shelf. **Edit** on a shelf renames it or deletes it.
+7. On LinkedIn, click **Save** on a post to file it immediately. Closing that panel still leaves the post saved on LinkedIn. It will wait on The Side Table until you file it.
 
-1. Click the SaveKaro extension icon
-2. Click "🚀 Initial Setup"
-3. You'll be redirected to LinkedIn's saved posts page
-4. The extension will automatically scroll and fetch all your saved posts
-5. This may take 5-10 minutes depending on how many posts you have
-6. Once complete, you'll see the total count of cached posts
+**Sync recent** checks the latest saved posts. Only a finished full fetch can mark posts that never appeared as no longer saved.
 
-### Sync for New Posts
+An hourly reminder can suggest a sync. It does not scrape in the background.
 
-- Click "🔄 Sync Now" anytime to check for newly saved posts
-- Or the extension automatically checks every hour in the background
-- Only new posts are fetched, making it fast and efficient
+## How it is built
 
-### View Cached Posts
+- `manifest.json` — Extension configuration. The toolbar icon opens the library.
+- `dashboard.html`, `dashboard.js`, `dashboard.css` — Library and shelves.
+- `content.js` — Scrolls the saved-posts page and reads each card.
+- `save-prompt.js` — Asks for a shelf and a note when you click Save on LinkedIn.
+- `content.css` — Styles for the progress panel and the save prompt.
+- `background.js` — Stores posts, opens the library, and keeps sync state.
+- `db.js` — IndexedDB store used by the service worker and the library page.
 
-- The popup shows the number of cached posts
-- Your posts are stored locally in browser storage
+## Notes
 
-## Architecture
-
-- **manifest.json** - Extension configuration
-- **background.js** - Service worker handling sync logic and caching
-- **content.js** - Script running on LinkedIn saved posts page
-- **popup.html** - User interface
-- **popup.js** - Popup interactions and messaging
-
-## How It Works
-
-1. **Setup Phase**: Full scrape by scrolling and clicking "Show more" until all posts loaded
-2. **Caching Phase**: All post URNs stored in local Chrome storage
-3. **Sync Phase**: Background task checks first page of saved posts hourly
-4. **Delta Detection**: Compares new posts with cached to find only additions
-5. **Smart Update**: Merges new posts with existing cache
-
-## Important Notes
-
-- Extension requires LinkedIn login to work
-- All data is stored locally - nothing sent to external servers by default
-- First setup may take 5-10 minutes depending on post count
-- Subsequent syncs are much faster (usually under 1 minute)
-- The `?SaveKaro_setup=true` parameter is used only for initial setup
-
-## Future Features
-
-- 🤖 AI-powered summarization of posts
-- 📊 Knowledge graph mapping of topics
-- 📚 Smart spaced repetition learning
-- 🌍 Multi-language analysis
-- 📤 Export to Notion, Obsidian, etc.
+- You must be logged in to LinkedIn.
+- Posts are stored only in this browser.
+- A full fetch stops after several scrolls in a row add nothing new, or after a fixed number of scrolls. It does not receive a complete count from LinkedIn.
+- The first fetch can take several minutes. Sync recent is shorter and only covers the top of the list.
 
 ## License
 
-MIT License - Feel free to modify and use as you like
-
-## Support
-
-For issues or feature requests, please open an issue on the repository.
+MIT License — Feel free to modify and use as you like.
