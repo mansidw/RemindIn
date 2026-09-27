@@ -38,6 +38,7 @@ release/
 # -------------------------
 .env
 .env.*
+groq-key.js
 .venv/
 venv/
 ENV/

@@ -1,16 +1,16 @@
 // IndexedDB lives on the extension origin. The content script must not
 // write here directly: its storage APIs belong to linkedin.com.
 
-const SAVEKARO_DB_NAME = "savekaro";
-const SAVEKARO_DB_VERSION = 2;
+const SAVEDIN_DB_NAME = "savedin";
+const SAVEDIN_DB_VERSION = 2;
 
-const SaveKaroDB = (() => {
+const SavedInDB = (() => {
   let dbPromise = null;
 
   function openDb() {
     if (!dbPromise) {
       dbPromise = new Promise((resolve, reject) => {
-        const request = indexedDB.open(SAVEKARO_DB_NAME, SAVEKARO_DB_VERSION);
+        const request = indexedDB.open(SAVEDIN_DB_NAME, SAVEDIN_DB_VERSION);
 
         request.onupgradeneeded = () => {
           const db = request.result;
@@ -35,7 +35,7 @@ const SaveKaroDB = (() => {
             db.close();
             dbPromise = null;
           };
-          resolve(db);
+          copyPreviousLibrary(db).then(() => resolve(db)).catch(() => resolve(db));
         };
 
         request.onerror = () => {
@@ -45,6 +45,31 @@ const SaveKaroDB = (() => {
       });
     }
     return dbPromise;
+  }
+
+  function copyPreviousLibrary(db) {
+    return requestToPromise(db.transaction("posts", "readonly").objectStore("posts").count()).then((count) => {
+      if (count) return null;
+      return new Promise((resolve) => {
+        const request = indexedDB.open("savekaro");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => resolve(null);
+      });
+    }).then(async (previous) => {
+      if (!previous) return;
+      try {
+        for (const storeName of ["posts", "shelves", "syncState"]) {
+          if (!previous.objectStoreNames.contains(storeName)) continue;
+          const rows = await requestToPromise(previous.transaction(storeName, "readonly").objectStore(storeName).getAll());
+          if (!rows.length) continue;
+          const tx = db.transaction(storeName, "readwrite");
+          rows.forEach((row) => tx.objectStore(storeName).put(row));
+          await transactionDone(tx);
+        }
+      } finally {
+        previous.close();
+      }
+    });
   }
 
   function requestToPromise(request) {
@@ -118,7 +143,56 @@ const SaveKaroDB = (() => {
       shelvedAt: Object.prototype.hasOwnProperty.call(incoming, "shelfId")
         ? Date.now()
         : existing?.shelvedAt || null,
+      reminderOnly: reminderOnlyValue(existing, incoming),
+      localOnly: incoming.localOnly === false ? false : incoming.localOnly === true || Boolean(existing?.localOnly),
+      ...deadlineFields(existing, incoming),
     };
+  }
+
+  function reminderOnlyValue(existing, incoming) {
+    if (incoming.reminderOnly === false) return false;
+    if (incoming.shelfId) return false;
+    if (incoming.reminderOnly === true) {
+      const alreadySaved =
+        existing &&
+        !existing.reminderOnly &&
+        (existing.shelfId || existing.shelvedAt || existing.source === "setup" || existing.source === "sync");
+      return !alreadySaved;
+    }
+    return Boolean(existing?.reminderOnly);
+  }
+
+  function deadlineFields(existing, incoming) {
+    const times = ["deadlineAt", "remindAt", "reminderSentAt"];
+    const text = ["deadlineKind", "calendarEventId", "calendarEventUrl"];
+    const fields = {};
+    times.forEach((key) => {
+      fields[key] = Object.prototype.hasOwnProperty.call(incoming, key)
+        ? incoming[key] || null
+        : existing?.[key] || null;
+    });
+    text.forEach((key) => {
+      fields[key] = Object.prototype.hasOwnProperty.call(incoming, key)
+        ? incoming[key] || ""
+        : existing?.[key] || "";
+    });
+    return fields;
+  }
+
+  async function getPost(urn) {
+    const db = await openDb();
+    return requestToPromise(db.transaction("posts", "readonly").objectStore("posts").get(urn));
+  }
+
+  async function patchPost(urn, patch) {
+    const existing = await getPost(urn);
+    if (!existing) return null;
+    const next = { ...existing, ...patch };
+    const db = await openDb();
+    const tx = db.transaction("posts", "readwrite");
+    tx.objectStore("posts").put(next);
+    await transactionDone(tx);
+    return next;
   }
 
   async function getAllPosts({ includeRemoved = false } = {}) {
@@ -133,7 +207,10 @@ const SaveKaroDB = (() => {
 
   async function upsertPosts(posts, source) {
     const list = (posts || []).filter(
-      (post) => post && typeof post.urn === "string" && post.urn.startsWith("urn:li:activity")
+      (post) =>
+      post &&
+      typeof post.urn === "string" &&
+      /^urn:li:(?:activity|ugcPost|share|groupPost):\d+$/.test(post.urn)
     );
     if (!list.length) return 0;
 
@@ -173,6 +250,7 @@ const SaveKaroDB = (() => {
     const updates = [];
     let removed = 0;
     for (const post of existing) {
+      if (post.reminderOnly || post.localOnly) continue;
       const shouldRemove = !seen.has(post.urn);
       if (Boolean(post.removed) !== shouldRemove) {
         updates.push({ ...post, removed: shouldRemove });
@@ -219,9 +297,16 @@ const SaveKaroDB = (() => {
     return shelves;
   }
 
+  async function ensureShelf(name, description) {
+    const shelfName = cleanText(name).replace(/\s+/g, " ");
+    const existing = (await getShelves()).find((shelf) => shelf.name.toLowerCase() === shelfName.toLowerCase());
+    if (existing) return existing;
+    return createShelf({ name: shelfName, description, hue: 207 });
+  }
+
   async function createShelf({ name, description, hue }) {
     const shelfName = cleanText(name).replace(/\s+/g, " ");
-    if (!shelfName) throw new Error("Shelf name is required");
+    if (!shelfName) throw new Error("Label name is required");
     const shelf = {
       id: crypto.randomUUID(),
       name: shelfName,
@@ -238,7 +323,7 @@ const SaveKaroDB = (() => {
 
   async function updateShelf(id, { name, description }) {
     const shelf = (await getShelves()).find((item) => item.id === id);
-    if (!shelf) throw new Error("Shelf not found");
+    if (!shelf) throw new Error("Label not found");
     const next = {
       ...shelf,
       name: cleanText(name).replace(/\s+/g, " ") || shelf.name,
@@ -264,10 +349,14 @@ const SaveKaroDB = (() => {
     await transactionDone(tx);
   }
 
-  async function shelvePost({ post, shelfId, newShelf, note }) {
+  async function shelvePost({ post, shelfId, newShelf, note, deadline }) {
+    const saved = await getPost(post?.urn);
+    const extra = Object.prototype.hasOwnProperty.call(arguments[0] || {}, "deadline")
+      ? deadlinePatch(deadline, saved)
+      : {};
     if (!newShelf && !shelfId) {
       await upsertPosts(
-        [{ ...post, shelfId: "", shelfNote: note || "" }],
+        [{ ...post, shelfId: "", shelfNote: note || "", reminderOnly: false, ...extra }],
         post?.source || "save"
       );
       return null;
@@ -275,13 +364,15 @@ const SaveKaroDB = (() => {
     const shelf = newShelf
       ? await createShelf(newShelf)
       : (await getShelves()).find((item) => item.id === shelfId);
-    if (!shelf) throw new Error("Choose a shelf or create one");
+    if (!shelf) throw new Error("Choose a label or create one");
     await upsertPosts(
       [
         {
           ...post,
           shelfId: shelf.id,
           shelfNote: note || "",
+          reminderOnly: false,
+          ...extra,
         },
       ],
       post?.source || "save"
@@ -289,14 +380,48 @@ const SaveKaroDB = (() => {
     return shelf;
   }
 
+  function deadlinePatch(deadline, saved) {
+    if (saved?.reminderSentAt) {
+      return {
+        deadlineAt: saved.deadlineAt || null,
+        remindAt: null,
+        reminderSentAt: saved.reminderSentAt,
+        deadlineKind: saved.deadlineKind || "",
+        calendarEventId: saved.calendarEventId || "",
+        calendarEventUrl: saved.calendarEventUrl || "",
+      };
+    }
+    if (!deadline) {
+      return {
+        deadlineAt: null,
+        remindAt: null,
+        reminderSentAt: null,
+        deadlineKind: "",
+        calendarEventId: saved?.calendarEventId || "",
+        calendarEventUrl: saved?.calendarEventUrl || "",
+      };
+    }
+    return {
+      deadlineAt: deadline.deadlineAt || null,
+      remindAt: saved?.remindAt && saved.remindAt > Date.now() ? saved.remindAt : null,
+      reminderSentAt: null,
+      deadlineKind: deadline.kind || "",
+      calendarEventId: saved?.calendarEventId || "",
+      calendarEventUrl: saved?.calendarEventUrl || "",
+    };
+  }
+
   return {
     openDb,
     getAllPosts,
+    getPost,
+    patchPost,
     upsertPosts,
     markMissingRemoved,
     getSyncState,
     setSyncState,
     getShelves,
+    ensureShelf,
     createShelf,
     updateShelf,
     deleteShelf,

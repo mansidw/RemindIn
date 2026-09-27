@@ -1,0 +1,152 @@
+const SaveKaroLlm = (() => {
+  function promptFor(postText, authorName) {
+    const today = new Date();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+    const iso = `${today.getFullYear()}-${month}-${day}`;
+    return [
+      "Read this LinkedIn post and reply with JSON only.",
+      '{"kind":"job|hackathon|competition|other","date":"YYYY-MM-DD"}',
+      "kind is the deadline this post is about: a job application, a hackathon, a competition, or other.",
+      "date is the application or submission deadline written in the post.",
+      `Today is ${iso}. Turn phrases like "this Friday" or "15 Oct" into that calendar date.`,
+      "If the post has no deadline date, set date to an empty string.",
+      `Author: ${authorName || "Unknown"}`,
+      "Post:",
+      (postText || "").slice(0, 6000),
+    ].join("\n");
+  }
+
+  function parseDeadline(raw) {
+    const match = String(raw || "").match(/\{[\s\S]*\}/);
+    if (!match) return null;
+    let data;
+    try {
+      data = JSON.parse(match[0]);
+    } catch (error) {
+      return null;
+    }
+    const kind = String(data.kind || "other").toLowerCase();
+    const allowed = ["job", "hackathon", "competition", "other"];
+    const date = String(data.date || "").trim();
+    let deadlineAt = null;
+    const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (parts) {
+      const parsed = new Date(
+        Number(parts[1]),
+        Number(parts[2]) - 1,
+        Number(parts[3]),
+        23,
+        59,
+        0,
+        0,
+      );
+      if (!Number.isNaN(parsed.getTime())) deadlineAt = parsed.getTime();
+    }
+    return {
+      kind: allowed.includes(kind) ? kind : "other",
+      deadlineAt,
+    };
+  }
+
+  async function groq(system, user, maxTokens, temperature) {
+    const key = typeof SAVEKARO_GROQ_KEY === "string" ? SAVEKARO_GROQ_KEY.trim() : "";
+    if (!key) throw new Error("Add the free Groq key in groq-key.js, then reload the extension.");
+    const ask = async (tokens) => {
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${key}`,
+        },
+        body: JSON.stringify({
+          model: "openai/gpt-oss-120b",
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: user },
+          ],
+          temperature,
+          max_tokens: tokens,
+          reasoning_effort: "low",
+        }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error?.message || "Groq could not read this post.");
+      return payload;
+    };
+    let payload = await ask(maxTokens);
+    let content = payload?.choices?.[0]?.message?.content || "";
+    if (!String(content).trim() && payload?.choices?.[0]?.finish_reason === "length") {
+      payload = await ask(Math.max(maxTokens * 4, 800));
+      content = payload?.choices?.[0]?.message?.content || "";
+    }
+    if (!String(content).trim()) throw new Error("Groq did not return reminder text.");
+    return content;
+  }
+
+  async function readFromGroq(prompt) {
+    return groq("Reply with one JSON object only. No markdown.", prompt, 120, 0);
+  }
+
+  function clip(value, max) {
+    const text = String(value || "").replace(/\s+/g, " ").trim();
+    return text.length > max ? `${text.slice(0, max - 1).trim()}…` : text;
+  }
+
+  async function reminderCopy(post) {
+    const kind = post?.deadlineKind || "other";
+    const note = post?.shelfNote || "";
+    const headline = post?.headline || "";
+    const text = (post?.text || "").slice(0, 2500);
+    const raw = await groq(
+      "Reply with one JSON object only. No markdown. Put the finished JSON in the reply, not in private reasoning. The title and message must both name the company, competition, or hackathon. If a job role appears, name the role too.",
+      [
+        "Write a short phone notification for a post this person saved.",
+        "Use the company, competition, or hackathon named in the Headline or Post. The person who posted is not the company.",
+        "If one company or event is named, use that one.",
+        "If several are named, put the first three in the title and the message. When more than three are named, end that list with \"and more\". When three or fewer are named, include every one.",
+        "If this is a job, the title must look like: SDE 2 at Amazon, Google, Microsoft and more.",
+        "The message must repeat those same names and the role. Opening the post can be the last few words, not the whole message.",
+        'JSON shape: {"title":"...","message":"..."}',
+        "title is under 64 characters. message is under 160 characters. Keep the company list short enough to fit.",
+        `Label: ${kind}`,
+        post?.authorName ? `Person who posted, not the company: ${post.authorName}` : "",
+        headline ? `Headline: ${headline}` : "",
+        note ? `Why they saved it: ${note}` : "",
+        "Post:",
+        text || "(no post text was captured)",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      180,
+      0.2
+    );
+    const match = String(raw).match(/\{[\s\S]*\}/);
+    const data = match ? JSON.parse(match[0]) : {};
+    const title = clip(data.title, 64);
+    const message = clip(data.message, 160);
+    if (!title || !message) throw new Error("Groq did not return reminder text.");
+    return { title, message };
+  }
+
+  async function readDeadline(postText, authorName) {
+    try {
+      const parsed = parseDeadline(
+        await readFromGroq(promptFor(postText, authorName)),
+      );
+      if (!parsed)
+        return {
+          ok: false,
+          error: "Groq replied, but no deadline details came back.",
+        };
+      return { ok: true, ...parsed };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error.message || "Groq could not read this post.",
+      };
+    }
+  }
+
+  return { readDeadline, reminderCopy };
+})();

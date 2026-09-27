@@ -1,5 +1,5 @@
-if (!window.__saveKaroShelfListener) {
-  window.__saveKaroShelfListener = true;
+if (!window.__savedInShelfListener) {
+  window.__savedInShelfListener = true;
   document.addEventListener("click", onPossibleSave, true);
 }
 
@@ -7,11 +7,21 @@ let promptOpen = false;
 let lastPromptAt = 0;
 let pendingCard = null;
 
+let pendingTrigger = null;
+
 document.addEventListener(
   "pointerdown",
   (event) => {
-    const trigger = event.target.closest?.("button, [role='button']");
-    const card = trigger && findPostCard(trigger);
+    const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+    const menuButton = target?.closest?.(
+      '[data-view-name="feed-control-menu"], button[aria-label*="control menu" i], button[aria-label*="more actions" i], button.feed-shared-control-menu__trigger'
+    );
+    if (menuButton) {
+      pendingTrigger = menuButton;
+      pendingCard = cardAround(menuButton) || menuButton.closest?.(POST_ROOT) || pendingCard;
+      return;
+    }
+    const card = cardAround(target) || findPostCard(target);
     if (card) pendingCard = card;
   },
   true
@@ -19,22 +29,31 @@ document.addEventListener(
 
 function onPossibleSave(event) {
   if (promptOpen) return;
-  if (event.target.closest?.("#savekaro-shelf-root")) return;
+  if (event.target.closest?.("#savedin-shelf-root")) return;
   const control = event.target.closest?.(
     "button, [role='menuitem'], [role='button'], .artdeco-dropdown__item"
   );
   if (!control || !isSaveControl(control)) return;
   if (Date.now() - lastPromptAt < 800) return;
 
-  const card = findPostCard(control) || pendingCard;
-  const post = card ? readPostCard(card) : null;
-  if (!post?.urn) {
-    showShelfToast("SaveKaro could not read this post.");
+  const card = resolvePostCard(control);
+  if (!card) {
+    showShelfToast("SavedIn could not read this post.");
     return;
   }
 
+  expandSeeMore(card);
   lastPromptAt = Date.now();
-  window.setTimeout(() => openShelfPrompt(post), 50);
+  window.setTimeout(() => {
+    const post = readPostCard(card);
+    if (!post?.urn) {
+      showShelfToast("SavedIn could not read this post.");
+      return;
+    }
+    openShelfPrompt(post).catch(() => {
+      showShelfToast("Refresh this LinkedIn tab, then save the post again.");
+    });
+  }, 300);
 }
 
 function isSaveControl(control) {
@@ -45,35 +64,152 @@ function isSaveControl(control) {
   return /^(save|save post|save this post|save item|save in your posts)$/.test(label);
 }
 
-function findPostCard(node) {
-  return node.closest(
-    "[data-urn*='urn:li:activity'], [data-chameleon-result-urn], .feed-shared-update-v2, .occludable-update, .entity-result"
+const POST_URN = /urn:li:(?:activity|ugcPost|share|groupPost):\d+/;
+
+function activityUrn(value) {
+  const raw = value || "";
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch (error) {
+    decoded = raw;
+  }
+  const urn = decoded.match(POST_URN);
+  if (urn) return urn[0];
+  const activity = decoded.match(/activity[-:](\d{10,})/i);
+  if (activity) return `urn:li:activity:${activity[1]}`;
+  return "";
+}
+
+function resolvePostCard(control) {
+  const trigger = openControlTrigger() || pendingTrigger;
+  const around =
+    cardAround(trigger) ||
+    cardAround(pendingCard) ||
+    cardAround(control);
+  if (around) return around;
+
+  const starts = [trigger, pendingCard, control].filter(Boolean);
+  for (const start of starts) {
+    const known = start.closest?.(POST_ROOT);
+    if (known) return known;
+  }
+  return findPostCard(trigger || control) || cardFromOpenMenu(control) || pendingCard;
+}
+
+function cardAround(node) {
+  let current = node instanceof Element ? node : node?.parentElement;
+  let best = null;
+  while (current && current !== document.body && current !== document.documentElement) {
+    if (current.matches?.("main, [role='main']")) break;
+    const text = current.querySelector?.(
+      '[data-testid="expandable-text-box"], [data-view-name="feed-commentary"], .update-components-text, .feed-shared-update-v2__description, .feed-shared-inline-show-more-text'
+    );
+    const menus = current.querySelectorAll?.(
+      '[data-view-name="feed-control-menu"], button[aria-label*="control menu" i], button.feed-shared-control-menu__trigger'
+    );
+    if (text && (menus?.length || 0) <= 1) best = current;
+    else if (best && (menus?.length || 0) > 1) break;
+    current = current.parentElement;
+  }
+  return best;
+}
+
+function openControlTrigger() {
+  const named = document.querySelector(
+    '[data-view-name="feed-control-menu"][aria-expanded="true"], button[aria-expanded="true"][aria-label*="control menu" i], button[aria-expanded="true"][aria-label*="more actions" i], button.feed-shared-control-menu__trigger[aria-expanded="true"]'
   );
+  if (named) return named;
+  return [...document.querySelectorAll("[aria-expanded='true']")].find((node) => cardAround(node)) || null;
+}
+
+const POST_ROOT =
+  '[data-view-name="feed-full-update"], [data-view-name="feed-update"], .feed-shared-update-v2, .update-components-update, .occludable-update, .entity-result';
+
+function findPostCard(node) {
+  let current = node instanceof Element ? node : node?.parentElement;
+  let seed = null;
+  let urn = "";
+  while (current && current !== document.body && current !== document.documentElement) {
+    const found = urnOnElement(current) || urnInLinks(current);
+    if (found) {
+      seed = current;
+      urn = found;
+      break;
+    }
+    current = current.parentElement;
+  }
+  if (!seed) return null;
+
+  let best = seed;
+  let parent = seed.parentElement;
+  while (parent && parent !== document.body && parent !== document.documentElement) {
+    if (parent.matches?.("main, [role='main']")) break;
+    const urns = urnsInHtml(parent);
+    if (!urns.has(urn) || urns.size > 4) break;
+    best = parent;
+    parent = parent.parentElement;
+  }
+  return best;
+}
+
+function urnInLinks(element) {
+  const links = element.querySelectorAll?.("a[href]") || [];
+  for (const link of links) {
+    const raw = `${link.getAttribute("href") || ""} ${link.href || ""}`;
+    let decoded = raw;
+    try {
+      decoded = decodeURIComponent(raw);
+    } catch (error) {
+      decoded = raw;
+    }
+    const match = activityUrn(decoded);
+    if (match) return match;
+  }
+  return "";
+}
+
+function urnsInHtml(element) {
+  const html = element.innerHTML || "";
+  let decoded = html;
+  try {
+    decoded = decodeURIComponent(html);
+  } catch (error) {
+    decoded = html;
+  }
+  return new Set(decoded.match(/urn:li:(?:activity|ugcPost|share|groupPost):\d+/g) || []);
+}
+
+function expandSeeMore(card) {
+  card.querySelectorAll("button").forEach((button) => {
+    const label = `${button.getAttribute("aria-label") || ""} ${button.innerText || ""}`;
+    if (/see more/i.test(label) && !/see less/i.test(label)) button.click();
+  });
+}
+
+function cardFromOpenMenu(control) {
+  let node = control;
+  while (node && node !== document.body) {
+    if (node.id) {
+      const trigger = document.querySelector(`[aria-controls="${CSS.escape(node.id)}"]`);
+      const card = trigger && findPostCard(trigger);
+      if (card) return card;
+    }
+    node = node.parentElement;
+  }
+  return null;
 }
 
 function readPostCard(card) {
-  const urn = urnFrom(card);
+  const text = [readPostText(card), readOpportunity(card)].filter(Boolean).join("\n");
+  const found = firstRealUrn(card) || urnFrom(card) || urnFromComponentKey(card);
+  const urn = isRealUrn(found) ? found : fallbackUrn(card, text);
   if (!urn) return null;
-  const authorNode = card.querySelector(
-    ".update-components-actor__name span[aria-hidden='true'], .update-components-actor__title span[aria-hidden='true'], .feed-shared-actor__name, .entity-result__content-actor a span[aria-hidden='true']"
-  );
-  const headlineNode = card.querySelector(
-    ".update-components-actor__description, .feed-shared-actor__description, .entity-result__content-actor .t-14.t-black.t-normal"
-  );
-  const textNode = card.querySelector(
-    ".update-components-text, .feed-shared-update-v2__description, .feed-shared-inline-show-more-text, [class*='entity-result__content-summary']"
-  );
-  const link = Array.from(card.querySelectorAll("a[href]")).find((anchor) =>
-    (anchor.href || "").includes(urn)
-  );
-  const text = (textNode?.innerText || "")
-    .replace(/\s*…?\s*see more\s*$/i, "")
-    .trim();
   return {
     urn,
-    url: link?.href || `https://www.linkedin.com/feed/update/${urn}/`,
-    authorName: (authorNode?.textContent || "").replace(/\s+/g, " ").trim(),
-    headline: (headlineNode?.textContent || "").replace(/\s+/g, " ").trim(),
+    url: postUrl(card, urn),
+    authorName: readAuthor(card),
+    headline: readHeadline(card),
     text,
     hashtags: Array.from(text.matchAll(/#([\p{L}\p{N}_]+)/gu)).map((match) => match[1]),
     capturedAt: Date.now(),
@@ -81,47 +217,234 @@ function readPostCard(card) {
   };
 }
 
+function readAuthor(card) {
+  const menu = card.querySelector(
+    '[data-view-name="feed-control-menu"], button[aria-label*="control menu" i], button[aria-label*="more actions" i]'
+  );
+  const menuLabel = menu?.getAttribute("aria-label") || "";
+  const fromMenu = menuLabel.match(/(?:post by|more actions for)\s+(.+)$/i);
+  if (fromMenu) return cleanLine(fromMenu[1]);
+
+  const labels = [
+    ...card.querySelectorAll(".visually-hidden, .a11y-text, [class*='visually-hidden']"),
+  ].map((node) => node.textContent || "");
+  for (const label of labels) {
+    const match = label.match(/View (.+?)['’]s profile/i);
+    if (match) return cleanLine(match[1]);
+  }
+  const named = card.querySelector(
+    ".update-components-actor__name span[aria-hidden='true'], .update-components-actor__title span[aria-hidden='true'], .feed-shared-actor__name span[aria-hidden='true'], .entity-result__content-actor a span[aria-hidden='true'], a[href*='/in/'] span[aria-hidden='true']"
+  );
+  return cleanLine(named?.textContent || "");
+}
+
+function readOpportunity(card) {
+  const lines = [];
+  card.querySelectorAll("a[href]").forEach((link) => {
+    const href = link.getAttribute("href") || "";
+    if (!/\/company\/|\/jobs\/|\/showcase\/|\/school\//.test(href)) return;
+    const line = cleanLine(link.innerText);
+    if (line && line.length > 1 && line.length < 160 && !lines.includes(line)) lines.push(line);
+  });
+  return lines.join("\n");
+}
+
+function readHeadline(card) {
+  const node = card.querySelector(
+    ".update-components-actor__description, .feed-shared-actor__description, .entity-result__content-actor .t-14.t-black.t-normal"
+  );
+  return cleanLine(node?.textContent || "");
+}
+
+function readPostText(card) {
+  const selectors = [
+    '[data-testid="expandable-text-box"]',
+    '[data-view-name="feed-commentary"]',
+    '[componentkey^="feed-commentary"]',
+    ".update-components-text",
+    ".feed-shared-update-v2__description",
+    ".feed-shared-inline-show-more-text",
+    "[class*='update-components-update-v2__commentary']",
+    "[class*='commentary']",
+    "[class*='entity-result__content-summary']",
+    ".break-words",
+  ];
+  for (const selector of selectors) {
+    const text = cleanPostText(card.querySelector(selector)?.innerText);
+    if (text.length > 20) return text;
+  }
+
+  let best = "";
+  card.querySelectorAll("span[dir='ltr'], span, p").forEach((node) => {
+    if (node.closest("button, [role='menu'], .artdeco-dropdown__content")) return;
+    if (node.querySelector("button")) return;
+    const text = cleanPostText(node.innerText);
+    if (text.length > best.length && text.length < 8000) best = text;
+  });
+  return best;
+}
+
+function isRealUrn(urn) {
+  const id = String(urn || "").match(/:(\d+)$/)?.[1] || "";
+  return id.length >= 15;
+}
+
+function decodeDeep(value) {
+  let current = String(value || "");
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      const next = decodeURIComponent(current);
+      if (next === current) break;
+      current = next;
+    } catch (error) {
+      break;
+    }
+  }
+  return current;
+}
+
+function realUrnsIn(value) {
+  const decoded = decodeDeep(value);
+  const found = [];
+  const add = (urn) => {
+    if (isRealUrn(urn) && !found.includes(urn)) found.push(urn);
+  };
+  for (const match of decoded.matchAll(/urn:li:(?:activity|ugcPost|share|groupPost):\d{15,}/g)) add(match[0]);
+  for (const match of decoded.matchAll(/activity[-:](\d{15,})/gi)) add(`urn:li:activity:${match[1]}`);
+  return found;
+}
+
+function firstRealUrn(card) {
+  const chunks = [card.innerHTML || ""];
+  card.querySelectorAll("a[href], [componentkey], [data-urn], [data-id], [data-view-tracking-scope]").forEach((node) => {
+    chunks.push(node.getAttribute("href") || "", node.getAttribute("componentkey") || "", node.href || "");
+  });
+  for (const chunk of chunks) {
+    const urn = realUrnsIn(chunk)[0];
+    if (urn) return urn;
+  }
+  return "";
+}
+
+function postUrl(card, urn) {
+  const permalink = [...card.querySelectorAll("a[href]")]
+    .map((anchor) => anchor.href)
+    .find((href) => realUrnsIn(href).length || /\/posts\/|\/feed\/update\//i.test(href));
+  if (permalink && /^https?:/i.test(permalink)) return permalink.split("?")[0];
+  if (isRealUrn(urn)) return `https://www.linkedin.com/feed/update/${urn}/`;
+  return "";
+}
+
+function urnFromComponentKey(card) {
+  const keys = [
+    card.getAttribute?.("componentkey"),
+    ...[...card.querySelectorAll("[componentkey]")].map((node) => node.getAttribute("componentkey")),
+  ].filter(Boolean);
+  for (const key of keys) {
+    const activity = key.match(/activity[:_-](\d{15,})/i);
+    if (activity) return `urn:li:activity:${activity[1]}`;
+  }
+  return "";
+}
+
+function fallbackUrn(card, text) {
+  const author = readAuthor(card);
+  const basis = `${author}|${(text || "").slice(0, 240)}`;
+  if (basis === "|") return "";
+  let hash = 0;
+  for (const char of basis) hash = (hash * 33 + char.charCodeAt(0)) >>> 0;
+  return `urn:li:activity:${hash}`;
+}
+
 function urnFrom(card) {
-  const direct = `${card.getAttribute("data-urn") || ""} ${card.getAttribute("data-chameleon-result-urn") || ""}`;
-  const directMatch = direct.match(/urn:li:activity:\d+/);
-  if (directMatch) return directMatch[0];
-  const link = card.querySelector("a[href*='urn:li:activity']");
-  return link?.href?.match(/urn:li:activity:\d+/)?.[0] || "";
+  if (!card || card === document.body || card === document.documentElement) return "";
+  return urnOnElement(card) || [...distinctUrns(card)][0] || "";
+}
+
+function urnOnElement(element) {
+  const own = [
+    element.getAttribute?.("data-urn"),
+    element.getAttribute?.("data-id"),
+    element.getAttribute?.("data-chameleon-result-urn"),
+    element.getAttribute?.("data-activity-urn"),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return own.match(POST_URN)?.[0] || "";
+}
+
+function distinctUrns(element) {
+  const urns = new Set();
+  const own = urnOnElement(element);
+  if (own) urns.add(own);
+  element
+    .querySelectorAll(
+      "[data-urn], [data-id], [data-chameleon-result-urn], a[href*='urn:li:activity'], a[href*='urn:li:ugcPost'], a[href*='urn:li:share'], a[href*='/feed/update/']"
+    )
+    .forEach((node) => {
+      const urn = urnOnElement(node) || activityUrn(node.href || node.getAttribute?.("href") || "");
+      if (urn) urns.add(urn);
+    });
+  return urns;
+}
+
+function cleanLine(value) {
+  return (value || "").replace(/\s+/g, " ").trim();
+}
+
+function cleanPostText(value) {
+  return (value || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s*…?\s*see more\s*$/i, "")
+    .trim();
 }
 
 async function openShelfPrompt(post) {
   promptOpen = true;
   const root = document.createElement("div");
-  root.id = "savekaro-shelf-root";
+  root.id = "savedin-shelf-root";
   document.body.appendChild(root);
 
   const response = await sendMessage({ action: "getShelves" });
-  const shelves = response?.shelves || [];
-  const draft = { shelfId: shelves[0]?.id || "", newShelf: null, note: "" };
+  if (!response?.ok) {
+    root.remove();
+    promptOpen = false;
+    showShelfToast("Refresh this LinkedIn tab, then save the post again.");
+    return;
+  }
+  const shelves = response.shelves || [];
+  const draft = { shelfId: shelves[0]?.id || "", newShelf: null, note: "", deadline: null };
+  let deadlineTouched = false;
 
   renderChoose();
 
   function close() {
+    const remindWithoutLabel = Boolean(draft.deadline) && !draft.savedLabel;
     root.remove();
     promptOpen = false;
+    if (remindWithoutLabel) showShelfToast("I'll remind you once, in 30 seconds.");
   }
 
   function renderChoose() {
     root.replaceChildren();
     const panel = panelShell(close);
-    const title = el("h2", "Save to a shelf");
-    const hint = el("p", "Choose where this post belongs, or start a new shelf.");
+    const title = el("h2", "Save to a label");
+    const hint = el("p", "Choose a label, or add it to the calendar and close this.");
     panel.append(title, hint);
 
     if (shelves.length) {
       const list = document.createElement("div");
-      list.className = "savekaro-shelf-choices";
+      list.className = "savedin-shelf-choices";
       shelves.forEach((shelf) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = shelf.id === draft.shelfId ? "is-selected" : "";
         button.textContent = shelf.name;
         button.addEventListener("click", () => {
+          if (!readDeadline()) return;
           draft.shelfId = shelf.id;
           draft.newShelf = null;
           renderNote();
@@ -130,34 +453,99 @@ async function openShelfPrompt(post) {
       });
       panel.appendChild(list);
     } else {
-      panel.appendChild(el("p", "You don't have a shelf yet. Create one for this post."));
+      panel.appendChild(el("p", "You don't have a label yet. Create one for this post."));
     }
 
     const create = document.createElement("button");
     create.type = "button";
-    create.className = "savekaro-text-btn";
-    create.textContent = "Create a new shelf";
-    create.addEventListener("click", renderCreate);
+    create.className = "savedin-text-btn";
+    create.textContent = "Create a new label";
+    create.addEventListener("click", () => {
+      if (!readDeadline()) return;
+      renderCreate();
+    });
     panel.appendChild(create);
+    panel.appendChild(deadlineControl());
     root.appendChild(panel);
+  }
+
+  function deadlineControl() {
+    const wrap = document.createElement("div");
+    wrap.className = "savedin-deadline";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "savedin-text-btn";
+    toggle.textContent = draft.deadline ? "Added to calendar" : "Add to calendar";
+    const status = el("p", draft.deadline ? calendarStatus(draft.deadline) : "");
+    status.className = draft.deadline ? "savedin-deadline-note" : "savedin-deadline-error";
+    toggle.addEventListener("click", async () => {
+      if (draft.deadline) {
+        draft.deadline = null;
+        deadlineTouched = true;
+        toggle.disabled = true;
+        await sendMessage({ action: "clearReminder", urn: post.urn });
+        toggle.disabled = false;
+        toggle.textContent = "Add to calendar";
+        status.className = "savedin-deadline-error";
+        status.textContent = "";
+        return;
+      }
+      toggle.disabled = true;
+      toggle.textContent = "Reading the post…";
+      status.className = "savedin-deadline-error";
+      status.textContent = "";
+      const result = await sendMessage({
+        action: "readDeadline",
+        text: post.text,
+        authorName: post.authorName,
+      });
+      if (!result?.ok) {
+        toggle.disabled = false;
+        toggle.textContent = "Add to calendar";
+        status.textContent = result?.error || "Could not read a deadline from this post.";
+        return;
+      }
+      const scheduled = await sendMessage({
+        action: "scheduleReminder",
+        post,
+        deadline: { deadlineAt: result.deadlineAt, kind: result.kind },
+      });
+      toggle.disabled = false;
+      if (!scheduled?.ok) {
+        toggle.textContent = "Add to calendar";
+        status.textContent = scheduled?.error || "Could not set the reminder.";
+        return;
+      }
+      deadlineTouched = true;
+      draft.deadline = { deadlineAt: result.deadlineAt, kind: result.kind };
+      toggle.textContent = "Added to calendar";
+      status.className = "savedin-deadline-note";
+      status.textContent = calendarStatus(draft.deadline);
+    });
+    wrap.append(toggle, status);
+    return wrap;
+  }
+
+  function readDeadline() {
+    return true;
   }
 
   function renderCreate() {
     root.replaceChildren();
     const panel = panelShell(close);
-    panel.append(el("h2", "New shelf"), el("p", "Name the shelf, and add a line about what belongs there."));
+    panel.append(el("h2", "New label"), el("p", "Name the label, and add a line about what belongs there."));
 
-    const name = field("Shelf name", "Example: Companies to explore");
-    const details = field("What is this shelf for?", "Roles you may want to apply to", true);
+    const name = field("Label name", "Example: Companies to explore");
+    const details = field("What is this label for?", "Roles you may want to apply to", true);
     const row = document.createElement("div");
-    row.className = "savekaro-shelf-actions";
+    row.className = "savedin-shelf-actions";
     const back = document.createElement("button");
     back.type = "button";
     back.textContent = "Back";
     back.addEventListener("click", () => (shelves.length ? renderChoose() : close()));
     const next = document.createElement("button");
     next.type = "button";
-    next.className = "savekaro-primary";
+    next.className = "savedin-primary";
     next.textContent = "Continue";
     next.addEventListener("click", () => {
       const shelfName = name.input.value.trim();
@@ -165,6 +553,7 @@ async function openShelfPrompt(post) {
         name.input.focus();
         return;
       }
+      if (!readDeadline()) return;
       draft.newShelf = {
         name: shelfName,
         description: details.input.value.trim(),
@@ -180,25 +569,32 @@ async function openShelfPrompt(post) {
   }
 
   function renderNote() {
-    const shelfLabel = draft.newShelf?.name || shelves.find((shelf) => shelf.id === draft.shelfId)?.name || "this shelf";
+    const shelfLabel = draft.newShelf?.name || shelves.find((shelf) => shelf.id === draft.shelfId)?.name || "this label";
     root.replaceChildren();
     const panel = panelShell(close);
     panel.append(
       el("h2", "Why save this?"),
       el("p", `A short note for “${shelfLabel}”. What is useful here, or what matters most?`)
     );
+    if (draft.deadline) {
+      const line = SavedInDeadline.summary({
+        deadlineKind: draft.deadline.kind,
+        deadlineAt: draft.deadline.deadlineAt,
+      });
+      panel.append(el("p", `${line}. I'll remind you once, in 30 seconds.`));
+    }
     const note = field("Your note", "The company name, the diagram, the question to revise…", true);
     note.input.value = draft.note;
     const row = document.createElement("div");
-    row.className = "savekaro-shelf-actions";
+    row.className = "savedin-shelf-actions";
     const back = document.createElement("button");
     back.type = "button";
     back.textContent = "Back";
     back.addEventListener("click", () => (draft.newShelf ? renderCreate() : renderChoose()));
     const save = document.createElement("button");
     save.type = "button";
-    save.className = "savekaro-primary";
-    save.textContent = "Put on shelf";
+    save.className = "savedin-primary";
+    save.textContent = "Save label";
     save.addEventListener("click", async () => {
       draft.note = note.input.value.trim();
       save.disabled = true;
@@ -208,14 +604,21 @@ async function openShelfPrompt(post) {
         shelfId: draft.shelfId,
         newShelf: draft.newShelf,
         note: draft.note,
+        ...(deadlineTouched ? { deadline: draft.deadline } : {}),
       });
-      if (!result?.ok) {
-        save.disabled = false;
-        panel.appendChild(el("p", result?.error || "Could not store this shelf."));
+      if (!result) {
+        close();
+        showShelfToast("Refresh this LinkedIn tab, then save the post again.");
         return;
       }
+      if (!result.ok) {
+        save.disabled = false;
+        panel.appendChild(el("p", result?.error || "Could not store this label."));
+        return;
+      }
+      draft.savedLabel = true;
       close();
-      showShelfToast(`Saved to ${result.shelf?.name || "your shelf"}.`);
+      showShelfToast(savedToast(result));
     });
     row.append(back, save);
     panel.append(note.wrap, row);
@@ -224,14 +627,47 @@ async function openShelfPrompt(post) {
   }
 }
 
+function calendarStatus(deadline) {
+  const line = SavedInDeadline.summary({
+    deadlineKind: deadline.kind,
+    deadlineAt: deadline.deadlineAt,
+  });
+  return `${line}. I'll remind you once, in 30 seconds. It's under Added to calendar, or you can still pick another label.`;
+}
+
+function savedToast(result) {
+  const name = result.shelf?.name || "your label";
+  const reminder = result.reminder;
+  if (reminder?.later) return `Saved to ${name}. I'll remind you once, in 30 seconds.`;
+  return `Saved to ${name}.`;
+}
+
+function radioChoice(name, value, text, checked) {
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = "radio";
+  input.name = name;
+  input.value = value;
+  input.checked = checked;
+  label.append(input, document.createTextNode(` ${text}`));
+  return label;
+}
+
+function fieldLabel(text, control) {
+  const label = document.createElement("label");
+  label.className = "savedin-field";
+  label.append(el("span", text), control);
+  return label;
+}
+
 function panelShell(onClose) {
   const panel = document.createElement("section");
-  panel.className = "savekaro-shelf-panel";
+  panel.className = "savedin-shelf-panel";
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", "File this post on a shelf");
+  panel.setAttribute("aria-label", "Choose a label for this post");
   const close = document.createElement("button");
   close.type = "button";
-  close.className = "savekaro-shelf-close";
+  close.className = "savedin-shelf-close";
   close.setAttribute("aria-label", "Close");
   close.textContent = "×";
   close.addEventListener("click", onClose);
@@ -241,7 +677,7 @@ function panelShell(onClose) {
 
 function field(labelText, placeholder, multiline) {
   const wrap = document.createElement("label");
-  wrap.className = "savekaro-field";
+  wrap.className = "savedin-field";
   wrap.appendChild(el("span", labelText));
   const input = document.createElement(multiline ? "textarea" : "input");
   if (!multiline) input.type = "text";
@@ -257,18 +693,158 @@ function el(tag, text) {
 }
 
 function showShelfToast(message) {
-  document.getElementById("savekaro-shelf-toast")?.remove();
+  document.getElementById("savedin-shelf-toast")?.remove();
   const toast = document.createElement("div");
-  toast.id = "savekaro-shelf-toast";
+  toast.id = "savedin-shelf-toast";
   toast.textContent = message;
   document.body.appendChild(toast);
   window.setTimeout(() => toast.remove(), 3200);
 }
 
+const POST_MENU = [
+  '[data-view-name="feed-control-menu"]',
+  'button[aria-label*="control menu" i]',
+  '[role="button"][aria-label*="control menu" i]',
+  'button[aria-label*="more actions" i]',
+  '[role="button"][aria-label*="more actions" i]',
+  'button[aria-label*="dismiss" i]',
+  '[role="button"][aria-label*="dismiss" i]',
+  'button[aria-label*="hide post" i]',
+  'button.feed-shared-control-menu__trigger',
+  'button:has([data-test-icon*="overflow"])',
+  'button:has(use[href*="overflow"])',
+].join(", ");
+
+function postAroundMenu(menu) {
+  let current = menu.parentElement;
+  while (current && current !== document.body) {
+    const text = (current.innerText || "").replace(/\s+/g, " ").trim();
+    const menus = current.querySelectorAll(POST_MENU).length;
+    if (text.length > 80 && text.length < 8000 && menus > 0 && menus <= 3) return current;
+    current = current.parentElement;
+  }
+  return null;
+}
+
+function watchFeedCalendar() {
+  const scan = () => {
+    document.querySelectorAll(POST_MENU).forEach((menu) => {
+      if (!(menu instanceof HTMLElement)) return;
+      if (menu.closest("#savedin-shelf-root")) return;
+      if (!menu.offsetParent && !menu.getClientRects().length) return;
+      const card = cardAround(menu) || findPostCard(menu) || menu.closest(POST_ROOT) || postAroundMenu(menu);
+      if (!card || card.querySelector(".savedin-calendar-btn")) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "savedin-calendar-btn";
+      button.textContent = "Add to calendar";
+      button.addEventListener("pointerdown", (event) => event.stopPropagation());
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        addPostToCalendar(card, button);
+      });
+      menu.before(button);
+    });
+  };
+
+  scan();
+  let queued = false;
+  const observer = new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    window.requestAnimationFrame(() => {
+      queued = false;
+      scan();
+    });
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+}
+
+async function addPostToCalendar(card, button) {
+  if (button.dataset.busy === "1") return;
+  expandSeeMore(card);
+  await new Promise((resolve) => window.setTimeout(resolve, 350));
+  const post = readPostCard(card);
+  if (!post?.urn) {
+    showShelfToast("SavedIn could not read this post.");
+    return;
+  }
+  if (button.dataset.added === "1") {
+    button.dataset.busy = "1";
+    button.disabled = true;
+    await sendMessage({ action: "clearReminder", urn: post.urn });
+    button.dataset.busy = "";
+    button.dataset.added = "";
+    button.disabled = false;
+    button.textContent = "Add to calendar";
+    showShelfToast("Reminder removed.");
+    return;
+  }
+
+  button.dataset.busy = "1";
+  button.disabled = true;
+  button.textContent = "Reading the post…";
+  const result = await sendMessage({
+    action: "readDeadline",
+    text: post.text,
+    authorName: post.authorName,
+  });
+  if (!result?.ok) {
+    button.dataset.busy = "";
+    button.disabled = false;
+    button.textContent = "Add to calendar";
+    showShelfToast(result?.error || "Could not read a deadline from this post.");
+    return;
+  }
+  const scheduled = await sendMessage({
+    action: "scheduleReminder",
+    post,
+    deadline: { deadlineAt: result.deadlineAt, kind: result.kind },
+  });
+  button.dataset.busy = "";
+  button.disabled = false;
+  if (!scheduled?.ok) {
+    button.textContent = "Add to calendar";
+    showShelfToast(scheduled?.error || "Could not set the reminder.");
+    return;
+  }
+  button.dataset.added = "1";
+  button.textContent = "Added to calendar";
+  const line = SavedInDeadline.summary({
+    deadlineKind: result.kind,
+    deadlineAt: result.deadlineAt,
+  });
+  showShelfToast(
+    scheduled.reminder?.already
+      ? "This post was already reminded."
+      : `${line}. I'll remind you once, in 30 seconds. It's under Added to calendar.`
+  );
+}
+
+watchFeedCalendar();
+
+if (chrome?.runtime?.id) {
+  chrome.runtime.sendMessage({ action: "remindNextDeadline" }, () => {
+    void chrome.runtime.lastError;
+  });
+}
+
 function sendMessage(message) {
   return new Promise((resolve) => {
-    chrome.runtime.sendMessage(message, (response) => {
-      if (chrome.runtime.lastError) {
+    let runtime;
+    try {
+      runtime = chrome.runtime;
+    } catch (error) {
+      resolve(null);
+      return;
+    }
+    if (!runtime?.id || typeof runtime.sendMessage !== "function") {
+      resolve(null);
+      return;
+    }
+    runtime.sendMessage(message, (response) => {
+      if (runtime.lastError) {
         resolve(null);
         return;
       }

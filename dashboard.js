@@ -2,8 +2,8 @@ const state = {
   posts: [],
   shelves: [],
   sync: null,
-  view: "hashtag",
-  layout: "posts",
+  view: "label",
+  openLabelId: null,
   query: "",
   showRemoved: false,
 };
@@ -30,30 +30,30 @@ document.getElementById("showRemoved").addEventListener("change", (event) => {
   refresh();
 });
 
-document.getElementById("newShelfBtn").addEventListener("click", () => openShelfEditor(null));
+document.getElementById("newLabelBtn").addEventListener("click", () => openShelfEditor(null));
 document.getElementById("shelfDialogClose").addEventListener("click", closeShelfEditor);
 document.getElementById("shelfDialogBackdrop").addEventListener("click", closeShelfEditor);
 document.getElementById("shelfForm").addEventListener("submit", saveShelfEditor);
 document.getElementById("shelfDeleteBtn").addEventListener("click", confirmDeleteShelf);
 document.getElementById("bookFiling").addEventListener("submit", saveBookFiling);
+let clearBookDeadline = false;
+document.getElementById("bookClearDeadline").addEventListener("click", () => {
+  clearBookDeadline = true;
+  document.getElementById("bookDeadlineFields").hidden = true;
+  const reminded = document.getElementById("bookReminded");
+  reminded.hidden = false;
+  reminded.textContent = "Deadline removed";
+});
 document.getElementById("bookShelfSelect").addEventListener("change", () => {
   document.getElementById("bookNewShelfFields").hidden =
     document.getElementById("bookShelfSelect").value !== "__new__";
 });
 
-document.getElementById("layoutToggle").addEventListener("click", () => {
-  const shelvesOn = state.layout !== "shelves";
-  state.layout = shelvesOn ? "shelves" : "posts";
-  document.body.classList.toggle("layout-shelves", shelvesOn);
-  document.getElementById("layoutToggle").setAttribute("aria-checked", shelvesOn ? "true" : "false");
-  document.getElementById("layoutPostsLabel").classList.toggle("is-current", !shelvesOn);
-  document.getElementById("layoutShelvesLabel").classList.toggle("is-current", shelvesOn);
-  render();
-});
-
 document.querySelectorAll(".views button").forEach((button) => {
   button.addEventListener("click", () => {
     state.view = button.dataset.view;
+    state.openLabelId = null;
+    document.getElementById("newLabelBtn").hidden = state.view !== "label";
     document.querySelectorAll(".views button").forEach((item) => {
       const selected = item === button;
       item.classList.toggle("active", selected);
@@ -80,9 +80,9 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
 refresh();
 
 async function refresh() {
-  state.posts = await SaveKaroDB.getAllPosts({ includeRemoved: state.showRemoved });
-  state.shelves = await SaveKaroDB.getShelves();
-  state.sync = await SaveKaroDB.getSyncState();
+  state.posts = await SavedInDB.getAllPosts({ includeRemoved: state.showRemoved });
+  state.shelves = await SavedInDB.getShelves();
+  state.sync = await SavedInDB.getSyncState();
   render();
 }
 
@@ -129,181 +129,166 @@ function renderStatus() {
 }
 
 function renderStats() {
-  if (state.layout === "shelves") {
-    const shelved = filteredPosts().filter((post) => post.shelfId);
-    const unfiled = state.posts.filter((post) => !post.removed && !post.shelfId).length;
-    statsEl.replaceChildren(
-      stat(String(state.shelves.length), "Shelves"),
-      stat(String(shelved.length), "On shelves"),
-      stat(String(unfiled), "Not filed")
-    );
-    return;
-  }
-
   const posts = filteredPosts();
-  const authors = new Set(posts.map((post) => post.authorName).filter(Boolean));
-  const tags = new Set(posts.flatMap((post) => post.hashtags || []));
+  const labeled = posts.filter((post) => post.shelfId).length;
   statsEl.replaceChildren(
     stat(String(posts.length), "Posts"),
-    stat(String(authors.size), "Authors"),
-    stat(String(tags.size), "Hashtags")
+    stat(String(state.shelves.length), "Labels"),
+    stat(String(posts.length - labeled), "Unlabeled")
   );
 }
 
 function renderLibrary() {
-  if (state.layout === "shelves") {
-    renderShelves();
-    return;
-  }
-
-  const posts = filteredPosts();
+  document.getElementById("newLabelBtn").hidden = state.view !== "label";
   libraryEl.replaceChildren();
-
-  if (!posts.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty";
-    empty.textContent = state.posts.length
-      ? "Nothing matches that search."
-      : "No saved posts stored yet. Use Fetch all saved posts, then leave the LinkedIn tab open until the corner panel says the fetch is done.";
-    libraryEl.appendChild(empty);
-    return;
-  }
+  appendComingUp();
 
   if (state.view === "all") {
-    const group = document.createElement("section");
-    group.className = "group";
-    group.appendChild(postGrid(posts));
-    libraryEl.appendChild(group);
+    renderPostList(filteredPosts());
     return;
   }
 
-  const groups =
-    state.view === "author"
-      ? groupPosts(posts, (post) => [post.authorName || "Unknown author"])
-      : groupPosts(posts, (post) =>
-          post.hashtags && post.hashtags.length ? post.hashtags.map((tag) => `#${tag}`) : ["Untagged"]
-        );
+  if (state.openLabelId !== null) {
+    renderLabelPosts();
+    return;
+  }
 
-  groups.forEach(([label, items]) => {
-    const section = document.createElement("section");
-    section.className = "group";
-    const heading = document.createElement("h2");
-    heading.textContent = `${label} · ${items.length}`;
-    section.append(heading, postGrid(items));
-    libraryEl.appendChild(section);
-  });
+  renderLabelList();
 }
 
-const SIDE_TABLE = {
-  id: "",
-  name: "The Side Table",
-  description: "Not on a shelf yet. Open a book to put it away.",
-  hue: 28,
-  fixed: true,
-};
-
-function renderShelves() {
-  libraryEl.replaceChildren();
-  if (!state.posts.length && !state.shelves.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty";
-    empty.textContent =
-      "No saved posts yet. Fetch them, then switch to Shelves. Anything you have not filed waits on The Side Table.";
-    libraryEl.appendChild(empty);
-    return;
-  }
-
+function renderLabelList() {
   const posts = filteredPosts();
-  const sections = [SIDE_TABLE, ...state.shelves];
+  const unlabeled = posts.filter((post) => !post.shelfId);
+  const labels = state.shelves
+    .map((shelf) => ({
+      shelf,
+      posts: posts.filter((post) => post.shelfId === shelf.id),
+    }))
+    .filter(({ shelf, posts: items }) => {
+      if (!state.query) return true;
+      return items.length > 0 || shelf.name.toLowerCase().includes(state.query);
+    });
 
-  sections.forEach((shelf) => {
-    const books = posts.filter((post) => (post.shelfId || "") === shelf.id);
-    const query = state.query;
-    const nameHit = shelf.name.toLowerCase().includes(query);
-    if (query && !books.length && !nameHit) return;
-    if (!query && shelf.fixed && !books.length && state.shelves.length) return;
+  if (!state.posts.length && !state.shelves.length) {
+    libraryEl.appendChild(
+      emptyMessage(
+        "No saved posts stored yet. Use Fetch all saved posts, then leave the LinkedIn tab open until the corner panel says the fetch is done."
+      )
+    );
+    return;
+  }
 
-    libraryEl.appendChild(shelfUnit(shelf, books));
-  });
+  const grid = document.createElement("div");
+  grid.className = "label-grid";
+  if (unlabeled.length || (!state.shelves.length && state.posts.length)) {
+    grid.appendChild(labelCard({ id: "", name: "Unlabeled", description: "Posts that do not have a label yet." }, unlabeled.length, true));
+  }
+  labels.forEach(({ shelf, posts: items }) => grid.appendChild(labelCard(shelf, items.length, false)));
+  libraryEl.appendChild(grid);
 
-  if (!libraryEl.childElementCount) {
-    const empty = document.createElement("div");
-    empty.className = "empty";
-    empty.textContent = state.posts.length
-      ? "Nothing on your shelves matches that search."
-      : "No saved posts yet. Fetch them, then switch to Shelves. Anything you have not filed waits on The Side Table.";
-    libraryEl.appendChild(empty);
+  if (!grid.childElementCount) {
+    libraryEl.appendChild(emptyMessage("Nothing matches that search."));
   }
 }
 
-function shelfUnit(shelf, books) {
-  const unit = document.createElement("section");
-  unit.className = shelf.fixed ? "shelf-unit is-side" : "shelf-unit";
-
-  const plate = document.createElement("div");
-  plate.className = "shelf-plate";
-  const heading = document.createElement("div");
-  heading.className = "shelf-heading";
-  const name = document.createElement("h2");
+function labelCard(shelf, count, fixed) {
+  const card = document.createElement("article");
+  card.className = "label-card";
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "label-open";
+  const name = document.createElement("strong");
   name.textContent = shelf.name;
-  heading.appendChild(name);
-  if (!shelf.fixed) {
-    const edit = document.createElement("button");
-    edit.type = "button";
-    edit.className = "shelf-edit";
-    edit.textContent = "Edit";
-    edit.addEventListener("click", () => openShelfEditor(shelf));
-    heading.appendChild(edit);
-  }
-  plate.appendChild(heading);
+  const meta = document.createElement("span");
+  meta.textContent = `${count} post${count === 1 ? "" : "s"}`;
+  open.append(name, meta);
   if (shelf.description) {
     const about = document.createElement("p");
     about.textContent = shelf.description;
-    plate.appendChild(about);
+    open.appendChild(about);
+  }
+  open.addEventListener("click", () => {
+    state.openLabelId = shelf.id;
+    render();
+  });
+  card.appendChild(open);
+  if (!fixed) {
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "label-edit";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => openShelfEditor(shelf));
+    card.appendChild(edit);
+  }
+  return card;
+}
+
+function renderLabelPosts() {
+  const shelf =
+    state.openLabelId === ""
+      ? { id: "", name: "Unlabeled", description: "Posts that do not have a label yet." }
+      : state.shelves.find((item) => item.id === state.openLabelId);
+  if (!shelf) {
+    state.openLabelId = null;
+    renderLabelList();
+    return;
   }
 
-  const row = document.createElement("div");
-  row.className = "shelf-books";
-  if (!books.length) {
-    const vacant = document.createElement("p");
-    vacant.className = "shelf-empty";
-    vacant.textContent = shelf.fixed ? "The side table is clear." : "Nothing on this shelf yet.";
-    row.appendChild(vacant);
-  } else {
-    books.forEach((post, index) => row.appendChild(bookButton(post, shelf, index)));
+  const posts = filteredPosts().filter((post) => (post.shelfId || "") === shelf.id);
+  const bar = document.createElement("div");
+  bar.className = "label-bar";
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "label-back";
+  back.textContent = "All labels";
+  back.addEventListener("click", () => {
+    state.openLabelId = null;
+    render();
+  });
+  const heading = document.createElement("h2");
+  heading.textContent = shelf.name;
+  bar.append(back, heading);
+  if (shelf.id) {
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "label-edit";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => openShelfEditor(shelf));
+    bar.appendChild(edit);
   }
-
-  const ledge = document.createElement("div");
-  ledge.className = "shelf-ledge";
-  unit.append(plate, row, ledge);
-  return unit;
+  libraryEl.appendChild(bar);
+  if (shelf.description) {
+    const about = document.createElement("p");
+    about.className = "label-about";
+    about.textContent = shelf.description;
+    libraryEl.appendChild(about);
+  }
+  if (!posts.length) {
+    libraryEl.appendChild(emptyMessage(state.query ? "Nothing matches that search." : "No posts with this label yet."));
+    return;
+  }
+  libraryEl.appendChild(postGrid(posts));
 }
 
-function bookButton(post, shelf, index) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "book";
-  const height = 132 + ((hash(post.urn) + index) % 56);
-  const hue = (Number(shelf.hue) || 210) + ((hash(post.urn) % 36) - 18);
-  button.style.setProperty("--spine", `hsl(${hue} 46% ${34 + (hash(post.urn) % 16)}%)`);
-  button.style.height = `${height}px`;
-  button.title = post.authorName || "Saved post";
-
-  const spine = document.createElement("span");
-  spine.textContent = spineLabel(post);
-  button.appendChild(spine);
-  button.addEventListener("click", () => openBook(post, shelf, button));
-  return button;
+function renderPostList(posts) {
+  if (!posts.length) {
+    libraryEl.appendChild(
+      emptyMessage(
+        state.posts.length
+          ? "Nothing matches that search."
+          : "No saved posts stored yet. Use Fetch all saved posts, then leave the LinkedIn tab open until the corner panel says the fetch is done."
+      )
+    );
+    return;
+  }
+  libraryEl.appendChild(postGrid(posts));
 }
 
-function spineLabel(post) {
-  const source = (post.authorName || post.text || "Saved").replace(/\s+/g, " ").trim();
-  const first = source.split(" ")[0];
-  return first.slice(0, 14);
-}
-
-function hash(value) {
-  return Array.from(value || "").reduce((sum, char) => sum + char.charCodeAt(0), 0);
+function emptyMessage(text) {
+  const empty = document.createElement("div");
+  empty.className = "empty";
+  empty.textContent = text;
+  return empty;
 }
 
 let bookReturnFocus = null;
@@ -311,18 +296,20 @@ let openPostUrn = "";
 let editingShelfId = "";
 let shelfDeleteArmed = false;
 
-function openBook(post, shelf, source) {
+function openBook(post, source) {
   bookReturnFocus = source;
   openPostUrn = post.urn;
   const dialog = document.getElementById("bookDialog");
   const panel = dialog.querySelector(".book-open");
-  document.getElementById("bookShelf").textContent = shelf?.name || SIDE_TABLE.name;
+  const label = state.shelves.find((item) => item.id === post.shelfId);
+  document.getElementById("bookShelf").textContent = label?.name || "Unlabeled";
   document.getElementById("bookTitle").textContent = post.authorName || "Saved post";
   document.getElementById("bookHeadline").textContent = post.headline || "";
   document.getElementById("bookBody").textContent =
     post.text || "The post text was not captured. Open it on LinkedIn.";
   fillShelfSelect(post.shelfId || "");
   document.getElementById("bookNoteInput").value = post.shelfNote || "";
+  fillBookDeadline(post);
   document.getElementById("bookNewShelfName").value = "";
   document.getElementById("bookNewShelfAbout").value = "";
   document.getElementById("bookNewShelfFields").hidden = true;
@@ -352,7 +339,7 @@ function fillShelfSelect(selectedId) {
   select.replaceChildren();
   const side = document.createElement("option");
   side.value = "";
-  side.textContent = "The Side Table";
+  side.textContent = "Unlabeled";
   select.appendChild(side);
   state.shelves.forEach((shelf) => {
     const option = document.createElement("option");
@@ -362,9 +349,32 @@ function fillShelfSelect(selectedId) {
   });
   const created = document.createElement("option");
   created.value = "__new__";
-  created.textContent = "New shelf…";
+  created.textContent = "New label…";
   select.appendChild(created);
   select.value = selectedId || "";
+}
+
+function fillBookDeadline(post) {
+  clearBookDeadline = false;
+  const closed = SavedInDeadline.isClosed(post);
+  const hasDeadline = Boolean(post.deadlineKind || post.deadlineAt);
+  const fields = document.getElementById("bookDeadlineFields");
+  const reminded = document.getElementById("bookReminded");
+  document.getElementById("bookDeadline").hidden = !hasDeadline && !closed;
+  fields.hidden = closed || !hasDeadline;
+  reminded.hidden = !closed;
+  if (closed) {
+    const line = SavedInDeadline.summary(post);
+    reminded.textContent = line ? `Reminded · ${line}` : "Reminded";
+    return;
+  }
+  document.getElementById("bookDeadlineSummary").textContent = SavedInDeadline.summary(post);
+}
+
+function bookDeadlinePayload(post) {
+  if (SavedInDeadline.isClosed(post)) return undefined;
+  if (clearBookDeadline) return null;
+  return undefined;
 }
 
 async function saveBookFiling(event) {
@@ -373,28 +383,33 @@ async function saveBookFiling(event) {
   if (!post) return;
   const choice = document.getElementById("bookShelfSelect").value;
   const note = document.getElementById("bookNoteInput").value.trim();
+  const deadline = bookDeadlinePayload(post);
+  if (deadline === false) return;
   const submit = event.target.querySelector("button[type='submit']");
   submit.disabled = true;
   try {
+    const payload = { post, note };
+    if (deadline !== undefined) payload.deadline = deadline;
     if (choice === "__new__") {
       const name = document.getElementById("bookNewShelfName").value.trim();
       if (!name) {
         document.getElementById("bookNewShelfName").focus();
         return;
       }
-      await SaveKaroDB.shelvePost({
-        post,
-        newShelf: {
-          name,
-          description: document.getElementById("bookNewShelfAbout").value.trim(),
-        },
-        note,
-      });
+      payload.newShelf = {
+        name,
+        description: document.getElementById("bookNewShelfAbout").value.trim(),
+      };
     } else {
-      await SaveKaroDB.shelvePost({ post, shelfId: choice, note });
+      payload.shelfId = choice;
     }
+    const result = await filePost(payload);
     closeBook();
     await refresh();
+    if (result.reminder?.later) {
+      statusEl.classList.remove("error");
+      statusEl.textContent = "I'll remind you once, in 30 seconds.";
+    }
   } catch (error) {
     statusEl.textContent = error.message || "Could not update this post.";
     statusEl.classList.add("error");
@@ -403,16 +418,29 @@ async function saveBookFiling(event) {
   }
 }
 
+function filePost(payload) {
+  if (!chrome?.runtime?.id) return SavedInDB.shelvePost(payload).then((shelf) => ({ ok: true, shelf }));
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage({ action: "shelvePost", ...payload }, (response) => {
+      if (chrome.runtime.lastError || !response?.ok) {
+        reject(new Error(response?.error || chrome.runtime.lastError?.message || "Could not update this post."));
+        return;
+      }
+      resolve(response);
+    });
+  });
+}
+
 function openShelfEditor(shelf) {
   editingShelfId = shelf?.id || "";
   shelfDeleteArmed = false;
-  document.getElementById("shelfDialogTitle").textContent = shelf ? "Edit shelf" : "New shelf";
+  document.getElementById("shelfDialogTitle").textContent = shelf ? "Edit label" : "New label";
   document.getElementById("shelfNameInput").value = shelf?.name || "";
   document.getElementById("shelfAboutInput").value = shelf?.description || "";
   document.getElementById("shelfDeleteBtn").hidden = !shelf;
-  document.getElementById("shelfDeleteBtn").textContent = "Delete shelf";
+  document.getElementById("shelfDeleteBtn").textContent = "Delete label";
   document.getElementById("shelfDeleteWarn").hidden = true;
-  document.getElementById("shelfSaveBtn").textContent = shelf ? "Save changes" : "Create shelf";
+  document.getElementById("shelfSaveBtn").textContent = shelf ? "Save changes" : "Create label";
   document.getElementById("shelfDialog").hidden = false;
   document.getElementById("shelfNameInput").focus();
 }
@@ -428,8 +456,8 @@ async function saveShelfEditor(event) {
   const name = document.getElementById("shelfNameInput").value.trim();
   const description = document.getElementById("shelfAboutInput").value.trim();
   if (!name) return;
-  if (editingShelfId) await SaveKaroDB.updateShelf(editingShelfId, { name, description });
-  else await SaveKaroDB.createShelf({ name, description });
+  if (editingShelfId) await SavedInDB.updateShelf(editingShelfId, { name, description });
+  else await SavedInDB.createShelf({ name, description });
   closeShelfEditor();
   await refresh();
 }
@@ -442,7 +470,7 @@ async function confirmDeleteShelf() {
     button.textContent = "Confirm delete";
     return;
   }
-  await SaveKaroDB.deleteShelf(editingShelfId);
+  await SavedInDB.deleteShelf(editingShelfId);
   closeShelfEditor();
   await refresh();
 }
@@ -459,8 +487,9 @@ function closeBook() {
 }
 
 function filteredPosts() {
-  if (!state.query) return state.posts;
-  return state.posts.filter((post) => {
+  const posts = state.posts.filter((post) => !post.reminderOnly);
+  if (!state.query) return posts;
+  return posts.filter((post) => {
     const haystack = [post.authorName, post.headline, post.text, ...(post.hashtags || [])]
       .join(" ")
       .toLowerCase();
@@ -468,17 +497,20 @@ function filteredPosts() {
   });
 }
 
-function groupPosts(posts, keyFn) {
-  const map = new Map();
-  posts.forEach((post) => {
-    keyFn(post).forEach((key) => {
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(post);
-    });
-  });
-  return Array.from(map.entries()).sort(
-    (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])
-  );
+function appendComingUp() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const upcoming = state.posts
+    .filter((post) => post.deadlineAt && post.deadlineAt >= start && !post.removed && !SavedInDeadline.isClosed(post))
+    .sort((a, b) => a.deadlineAt - b.deadlineAt)
+    .slice(0, 4);
+  if (!upcoming.length) return;
+  const line = document.createElement("p");
+  line.className = "coming-up";
+  line.textContent = `Coming up: ${upcoming
+    .map((post) => `${post.authorName || post.shelfNote || "Saved post"} · ${SavedInDeadline.summary(post)}`)
+    .join(", ")}`;
+  libraryEl.appendChild(line);
 }
 
 function postGrid(posts) {
@@ -504,6 +536,10 @@ function postCard(post) {
   body.addEventListener("click", () => body.classList.toggle("expanded"));
 
   card.append(title, headline, body);
+  card.addEventListener("click", (event) => {
+    if (event.target.closest("a, p")) return;
+    openBook(post, card);
+  });
 
   if (post.hashtags?.length) {
     const tags = document.createElement("div");
@@ -515,6 +551,14 @@ function postCard(post) {
       tags.appendChild(chip);
     });
     card.appendChild(tags);
+  }
+
+  if (post.deadlineKind || post.deadlineAt) {
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const line = SavedInDeadline.summary(post);
+    meta.textContent = SavedInDeadline.isClosed(post) ? `Reminded · ${line}` : line;
+    card.appendChild(meta);
   }
 
   if (post.removed) {

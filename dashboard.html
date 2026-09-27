@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SaveKaro</title>
-    <link rel="icon" href="images/savekaro_icon.png" />
+    <title>SavedIn</title>
+    <link rel="icon" href="images/savedin_icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -21,9 +21,9 @@
     </div>
     <header class="topbar">
       <div class="brand">
-        <img src="images/savekaro_icon.png" alt="" width="40" height="40" />
+        <img src="images/savedin_icon.png" alt="" width="40" height="40" />
         <div>
-          <h1>SaveKaro</h1>
+          <h1>SavedIn</h1>
           <p id="subtitle">Saved LinkedIn posts stored in this browser.</p>
         </div>
       </div>
@@ -38,29 +38,14 @@
     <section id="stats" class="stats" aria-label="Library summary"></section>
 
     <div class="toolbar">
-      <div class="layout-switch">
-        <span id="layoutPostsLabel" class="is-current">Posts</span>
-        <button
-          type="button"
-          id="layoutToggle"
-          class="layout-toggle"
-          role="switch"
-          aria-checked="false"
-          aria-labelledby="layoutPostsLabel layoutShelvesLabel"
-        >
-          <span class="layout-knob"></span>
-        </button>
-        <span id="layoutShelvesLabel">Shelves</span>
-      </div>
-      <button type="button" id="newShelfBtn" class="new-shelf-btn">New shelf</button>
       <input id="search" type="search" placeholder="Search posts, authors, hashtags" />
       <div class="views" role="tablist" aria-label="Group posts">
-        <button type="button" data-view="hashtag" class="active" role="tab" aria-selected="true">
-          Hashtags
+        <button type="button" data-view="label" class="active" role="tab" aria-selected="true">
+          Labels
         </button>
-        <button type="button" data-view="author" role="tab" aria-selected="false">Authors</button>
         <button type="button" data-view="all" role="tab" aria-selected="false">All posts</button>
       </div>
+      <button type="button" id="newLabelBtn">New label</button>
       <label class="removed-toggle">
         <input id="showRemoved" type="checkbox" />
         Show posts no longer saved
@@ -79,16 +64,16 @@
         <p id="bookBody"></p>
         <form id="bookFiling" class="book-filing">
           <label>
-            Shelf
+            Label
             <select id="bookShelfSelect"></select>
           </label>
           <div id="bookNewShelfFields" hidden>
             <label>
-              New shelf name
+              New label name
               <input id="bookNewShelfName" type="text" maxlength="60" />
             </label>
             <label>
-              What belongs on it
+              What belongs in it
               <input id="bookNewShelfAbout" type="text" maxlength="140" />
             </label>
           </div>
@@ -96,6 +81,13 @@
             Why you saved it
             <textarea id="bookNoteInput" rows="3" maxlength="400"></textarea>
           </label>
+          <div id="bookDeadline" class="book-deadline">
+            <p id="bookReminded" hidden></p>
+            <div id="bookDeadlineFields">
+              <p id="bookDeadlineSummary"></p>
+              <button type="button" id="bookClearDeadline">Remove deadline</button>
+            </div>
+          </div>
           <button type="submit" class="primary">Save</button>
         </form>
         <a id="bookLink" target="_blank" rel="noopener noreferrer">Open on LinkedIn</a>
@@ -103,10 +95,10 @@
     </div>
 
     <div id="shelfDialog" class="book-dialog" hidden>
-      <button type="button" class="book-dialog-backdrop" id="shelfDialogBackdrop" aria-label="Close shelf editor"></button>
+      <button type="button" class="book-dialog-backdrop" id="shelfDialogBackdrop" aria-label="Close label editor"></button>
       <form class="book-open shelf-editor" id="shelfForm">
         <button type="button" id="shelfDialogClose" class="book-close" aria-label="Close">×</button>
-        <h2 id="shelfDialogTitle">New shelf</h2>
+        <h2 id="shelfDialogTitle">New label</h2>
         <label>
           Name
           <input id="shelfNameInput" type="text" maxlength="60" required />
@@ -116,15 +108,16 @@
           <input id="shelfAboutInput" type="text" maxlength="140" />
         </label>
         <p id="shelfDeleteWarn" class="shelf-warn" hidden>
-          Posts on this shelf return to The Side Table. The posts themselves stay in your library.
+          Posts with this label become unlabeled. The posts themselves stay in your library.
         </p>
         <div class="shelf-editor-actions">
-          <button type="button" id="shelfDeleteBtn" class="danger-text" hidden>Delete shelf</button>
-          <button type="submit" class="primary" id="shelfSaveBtn">Save shelf</button>
+          <button type="button" id="shelfDeleteBtn" class="danger-text" hidden>Delete label</button>
+          <button type="submit" class="primary" id="shelfSaveBtn">Save label</button>
         </div>
       </form>
     </div>
 
+    <script src="deadline.js"></script>
     <script src="db.js"></script>
     <script src="dashboard.js"></script>
   </body>

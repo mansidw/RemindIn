@@ -1,17 +1,21 @@
 {
   "manifest_version": 3,
-  "name": "SaveKaro",
+  "name": "SavedIn",
   "version": "1.2.0",
   "description": "Save your LinkedIn saved posts in this browser and browse them by author and hashtag.",
-  "permissions": ["storage", "unlimitedStorage", "alarms", "tabs"],
-  "host_permissions": ["https://www.linkedin.com/*"],
+  "permissions": ["storage", "unlimitedStorage", "alarms", "tabs", "notifications", "identity"],
+  "oauth2": {
+    "client_id": "REPLACE_WITH_GOOGLE_CLIENT_ID.apps.googleusercontent.com",
+    "scopes": ["https://www.googleapis.com/auth/calendar.events"]
+  },
+  "host_permissions": ["https://www.linkedin.com/*", "https://api.groq.com/*"],
   "background": {
     "service_worker": "background.js"
   },
   "content_scripts": [
     {
       "matches": ["https://www.linkedin.com/*"],
-      "js": ["save-prompt.js"],
+      "js": ["deadline.js", "save-prompt.js"],
       "css": ["content.css"]
     },
     {
@@ -21,16 +25,16 @@
     }
   ],
   "action": {
-    "default_title": "Open SaveKaro",
+    "default_title": "Open SavedIn",
     "default_icon": {
-      "16": "images/savekaro_icon.png",
-      "48": "images/savekaro_icon.png",
-      "128": "images/savekaro_icon.png"
+      "16": "images/savedin_icon.png",
+      "48": "images/savedin_icon.png",
+      "128": "images/savedin_icon.png"
     }
   },
   "icons": {
-    "16": "images/savekaro_icon.png",
-    "48": "images/savekaro_icon.png",
-    "128": "images/savekaro_icon.png"
+    "16": "images/savedin_icon.png",
+    "48": "images/savedin_icon.png",
+    "128": "images/savedin_icon.png"
   }
 }
