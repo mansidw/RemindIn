@@ -39,6 +39,7 @@ release/
 .env
 .env.*
 groq-key.js
+google-oauth.js
 .venv/
 venv/
 ENV/

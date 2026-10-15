@@ -406,9 +406,12 @@ async function saveBookFiling(event) {
     const result = await filePost(payload);
     closeBook();
     await refresh();
-    if (result.reminder?.later) {
+    if (result.reminder?.calendar) {
       statusEl.classList.remove("error");
-      statusEl.textContent = "I'll remind you once, in 30 seconds.";
+      const when = result.reminder.remindAt ? SavedInDeadline.formatWhen(result.reminder.remindAt) : "";
+      statusEl.textContent = when
+        ? `It's on your Google Calendar for ${when}.`
+        : "It's on your Google Calendar.";
     }
   } catch (error) {
     statusEl.textContent = error.message || "Could not update this post.";
@@ -501,8 +504,11 @@ function appendComingUp() {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const upcoming = state.posts
-    .filter((post) => post.deadlineAt && post.deadlineAt >= start && !post.removed && !SavedInDeadline.isClosed(post))
-    .sort((a, b) => a.deadlineAt - b.deadlineAt)
+    .filter((post) => {
+      const when = post.calendarEventId ? post.remindAt : post.deadlineAt;
+      return when && when >= start && !post.removed && !SavedInDeadline.isClosed(post);
+    })
+    .sort((a, b) => (a.calendarEventId ? a.remindAt : a.deadlineAt) - (b.calendarEventId ? b.remindAt : b.deadlineAt))
     .slice(0, 4);
   if (!upcoming.length) return;
   const line = document.createElement("p");

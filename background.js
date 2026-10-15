@@ -1,4 +1,4 @@
-importScripts("groq-key.js", "deadline.js", "llm.js", "db.js");
+importScripts("groq-key.js", "google-oauth.js", "deadline.js", "llm.js", "db.js");
 
 const DASHBOARD_URL = chrome.runtime.getURL("dashboard.html");
 const SETUP_URL = "https://www.linkedin.com/my-items/saved-posts/?SavedIn_setup=true";
@@ -47,6 +47,10 @@ chrome.action.onClicked.addListener(() => {
 });
 
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+  if (request?.action === "connectCalendar") {
+    connectCalendar(sendResponse);
+    return true;
+  }
   handleMessage(request)
     .then((result) => sendResponse(result))
     .catch((error) => {
@@ -55,6 +59,82 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     });
   return true;
 });
+
+const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+const AUTH_STORAGE_KEY = "googleCalendarAuth";
+let memoryAuth = null;
+let authLoaded = false;
+const authWaiters = [];
+
+chrome.storage.local.get(AUTH_STORAGE_KEY, (stored) => {
+  memoryAuth = stored[AUTH_STORAGE_KEY] || null;
+  authLoaded = true;
+  authWaiters.splice(0).forEach((fn) => fn());
+});
+
+function whenAuthLoaded(fn) {
+  if (authLoaded) fn();
+  else authWaiters.push(fn);
+}
+
+function connectCalendar(sendResponse) {
+  if (!googleClientReady()) {
+    sendResponse({
+      ok: false,
+      error: "Add your Google OAuth client id in manifest.json, then reload SavedIn.",
+    });
+    return;
+  }
+  if (tokenFresh(memoryAuth)) {
+    sendResponse({ ok: true });
+    return;
+  }
+  if (authLoaded && memoryAuth?.refreshToken) {
+    refreshAccessToken(memoryAuth.refreshToken)
+      .then(() => sendResponse({ ok: true }))
+      .catch((error) => sendResponse({ ok: false, error: calendarAuthError(error.message) }));
+    return;
+  }
+  try {
+    beginInteractiveAuth(sendResponse);
+  } catch (error) {
+    sendResponse({ ok: false, error: calendarAuthError(error.message) });
+  }
+}
+
+function beginInteractiveAuth(sendResponse) {
+  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = base64Url(sha256(new TextEncoder().encode(verifier)));
+  const redirectUri = chrome.identity.getRedirectURL();
+  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  url.searchParams.set("client_id", oauthClientId());
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("redirect_uri", redirectUri);
+  url.searchParams.set("scope", CALENDAR_SCOPE);
+  url.searchParams.set("code_challenge", challenge);
+  url.searchParams.set("code_challenge_method", "S256");
+  url.searchParams.set("access_type", "offline");
+  url.searchParams.set("prompt", "consent");
+  chrome.identity.launchWebAuthFlow({ url: url.toString(), interactive: true }, (redirectedTo) => {
+    if (chrome.runtime.lastError || !redirectedTo) {
+      sendResponse({
+        ok: false,
+        error: calendarAuthError(chrome.runtime.lastError?.message),
+      });
+      return;
+    }
+    const redirected = new URL(redirectedTo);
+    const oauthError = redirected.searchParams.get("error");
+    const code = redirected.searchParams.get("code");
+    if (!code) {
+      sendResponse({ ok: false, error: calendarAuthError(oauthError) });
+      return;
+    }
+    exchangeAuthCode(code, verifier, redirectUri)
+      .then(() => sendResponse({ ok: true }))
+      .catch((error) => sendResponse({ ok: false, error: calendarAuthError(error.message) }));
+  });
+}
 
 async function handleMessage(request) {
   switch (request.action) {
@@ -100,13 +180,17 @@ async function handleMessage(request) {
       const saved = await SavedInDB.getPost(request.post?.urn);
       let reminder = null;
       if (saved && Object.prototype.hasOwnProperty.call(request, "deadline")) {
-        if (!request.deadline && saved.calendarEventId) await deleteCalendarEvent(saved);
+        if (!request.deadline && saved.calendarEventId) {
+          const removed = await deleteCalendarEvent(saved);
+          if (!removed.ok) return { ok: false, error: removed.error };
+        }
         if (!request.deadline) {
           await chrome.alarms.clear(deadlineAlarmName(saved.urn));
           await SavedInDB.patchPost(saved.urn, { calendarEventId: "", calendarEventUrl: "", remindAt: null });
           reminder = { cleared: true };
         } else if (!saved.reminderSentAt) {
           reminder = await armDeadlineReminder(saved);
+          if (!reminder.ok) return { ok: false, error: reminder.error };
         }
       }
       notifyLibraryUpdated();
@@ -134,12 +218,9 @@ async function handleMessage(request) {
       );
       const saved = await SavedInDB.getPost(request.post?.urn);
       if (!saved) return { ok: false, error: "Could not store this post." };
-      if (saved.reminderSentAt) {
-        notifyLibraryUpdated();
-        return { ok: true, reminder: { already: true } };
-      }
       const reminder = await armDeadlineReminder(saved);
       notifyLibraryUpdated();
+      if (!reminder.ok) return { ok: false, error: reminder.error };
       return { ok: true, reminder };
     }
     case "clearReminder": {
@@ -147,8 +228,18 @@ async function handleMessage(request) {
       if (!urn) return { ok: false, error: "Missing post." };
       await chrome.alarms.clear(deadlineAlarmName(urn));
       const existing = await SavedInDB.getPost(urn);
-      if (existing && !existing.reminderSentAt) {
-        await SavedInDB.patchPost(urn, { deadlineAt: null, remindAt: null, deadlineKind: "" });
+      if (existing?.calendarEventId) {
+        const removed = await deleteCalendarEvent(existing);
+        if (!removed.ok) return { ok: false, error: removed.error };
+      }
+      if (existing) {
+        await SavedInDB.patchPost(urn, {
+          deadlineAt: existing.reminderSentAt ? existing.deadlineAt : null,
+          remindAt: null,
+          deadlineKind: existing.reminderSentAt ? existing.deadlineKind : "",
+          calendarEventId: "",
+          calendarEventUrl: "",
+        });
       }
       notifyLibraryUpdated();
       return { ok: true };
@@ -217,16 +308,30 @@ function deadlineAlarmName(urn) {
 }
 
 async function armDeadlineReminder(post) {
-  const remindAt = post.remindAt && post.remindAt > Date.now() ? post.remindAt : Date.now() + 30 * 1000;
-  if (remindAt !== post.remindAt) await SavedInDB.patchPost(post.urn, { remindAt });
-  await chrome.alarms.create(deadlineAlarmName(post.urn), { when: remindAt });
-  return { later: true, summary: SavedInDeadline.summary(post) };
+  const planned = SavedInDeadline.eventTime(post.deadlineAt);
+  const remindAt = planned.at;
+  const created = await upsertCalendarEvent({ ...post, remindAt });
+  if (!created.ok) return { ok: false, error: created.error };
+  await chrome.alarms.clear(deadlineAlarmName(post.urn));
+  await SavedInDB.patchPost(post.urn, {
+    remindAt,
+    calendarEventId: created.id,
+    calendarEventUrl: created.url,
+  });
+  return {
+    ok: true,
+    calendar: true,
+    url: created.url,
+    remindAt,
+    fallback: planned.fallback,
+    summary: SavedInDeadline.summary(post),
+  };
 }
 
 async function restoreDeadlineAlarms() {
   const posts = await SavedInDB.getAllPosts({ includeRemoved: true });
   for (const post of posts) {
-    if (post.reminderSentAt || !post.remindAt || post.remindAt <= Date.now()) continue;
+    if (post.reminderSentAt || post.calendarEventId || !post.remindAt || post.remindAt <= Date.now()) continue;
     await chrome.alarms.create(deadlineAlarmName(post.urn), { when: post.remindAt });
   }
 }
@@ -239,7 +344,7 @@ async function remindNextDeadline() {
   try {
     const posts = await SavedInDB.getAllPosts({ includeRemoved: false });
     const next = posts
-      .filter((post) => !post.reminderSentAt && post.remindAt && post.remindAt <= Date.now() && (post.deadlineKind || post.deadlineAt))
+      .filter((post) => !post.reminderSentAt && !post.calendarEventId && post.remindAt && post.remindAt <= Date.now() && (post.deadlineKind || post.deadlineAt))
       .sort((a, b) => (a.deadlineAt || Number.MAX_SAFE_INTEGER) - (b.deadlineAt || Number.MAX_SAFE_INTEGER))[0];
     if (!next) return { ok: true, reminded: false };
     await deliverReminder(next.urn);
@@ -362,64 +467,289 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
 
 async function upsertCalendarEvent(post) {
   try {
-    const token = await googleToken(true);
-    if (post.calendarEventId) await deleteCalendarEvent(post, token);
-    const response = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(calendarEventBody(post)),
-    });
-    if (!response.ok) {
-      return { ok: false, error: "Google Calendar could not save this event." };
+    if (!googleClientReady()) {
+      return {
+        ok: false,
+        error: "Add your Google OAuth client id in manifest.json, then reload SavedIn.",
+      };
     }
-    const event = await response.json();
-    return { ok: true, id: event.id || "", url: event.htmlLink || "" };
+    const token = await calendarToken();
+    const response = await calendarFetch(token, post, "POST");
+    if (response.status === 401) {
+      await clearAccessToken();
+      const refreshed = await calendarFetch(await calendarToken(), post, "POST");
+      return readCreatedEvent(post, refreshed);
+    }
+    return readCreatedEvent(post, response);
   } catch (error) {
-    return { ok: false, error: error.message || "Google Calendar was not connected." };
+    return { ok: false, error: calendarAuthError(error.message) };
   }
 }
 
-function calendarEventBody(post) {
-  const end = Math.max(post.deadlineAt, post.remindAt + 30 * 60 * 1000);
-  const note = (post.shelfNote || post.authorName || "Saved post").slice(0, 200);
-  return {
-    summary: note,
-    description: [post.url, `Deadline ${SavedInDeadline.formatDay(post.deadlineAt)}`].filter(Boolean).join("\n"),
-    start: { dateTime: new Date(post.remindAt).toISOString() },
-    end: { dateTime: new Date(end).toISOString() },
-    reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 0 }] },
-  };
+async function readCreatedEvent(post, response) {
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    const message = payload?.error?.message || "";
+    if (response.status === 401 || response.status === 403) {
+      return { ok: false, error: calendarAuthError(message || "Google Calendar was not connected.") };
+    }
+    return { ok: false, error: "Google Calendar could not save this event." };
+  }
+  const event = await response.json();
+  const previousId = post.calendarEventId;
+  if (previousId && previousId !== event.id) {
+    await deleteCalendarEvent({ calendarEventId: previousId });
+  }
+  return { ok: true, id: event.id || "", url: event.htmlLink || "" };
 }
 
-function googleToken(interactive) {
-  return new Promise((resolve, reject) => {
-    if (!chrome.identity?.getAuthToken) {
-      reject(new Error("Google Calendar is not connected."));
-      return;
-    }
-    chrome.identity.getAuthToken({ interactive }, (token) => {
-      if (chrome.runtime.lastError || !token) {
-        reject(new Error(chrome.runtime.lastError?.message || "Google Calendar was not connected."));
-        return;
-      }
-      resolve(token);
-    });
+async function calendarFetch(token, post, method) {
+  return fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(calendarEventBody(post)),
   });
 }
 
-async function deleteCalendarEvent(post, token) {
-  if (!post.calendarEventId) return;
+function calendarEventBody(post) {
+  const start = post.remindAt;
+  const onDeadline = post.deadlineAt && start === post.deadlineAt;
+  const who = (post.authorName || post.shelfNote || "Saved post").replace(/\s+/g, " ").trim().slice(0, 80);
+  const kind = SavedInDeadline.kindLabel(post.deadlineKind);
+  const whenLine = onDeadline
+    ? `Deadline ${SavedInDeadline.formatDay(post.deadlineAt)}`
+    : post.deadlineAt
+      ? `The deadline in the post (${SavedInDeadline.formatDay(post.deadlineAt)}) has passed. This reminder is 24 hours after you added it.`
+      : "No deadline was in the post. This reminder is 24 hours after you added it.";
+  return {
+    summary: onDeadline ? `${kind} deadline · ${who}` : `Revisit · ${who}`,
+    description: [post.url, whenLine, (post.text || "").replace(/\s+/g, " ").trim().slice(0, 500)]
+      .filter(Boolean)
+      .join("\n\n"),
+    start: { dateTime: new Date(start).toISOString() },
+    end: { dateTime: new Date(start + 30 * 60 * 1000).toISOString() },
+    reminders: {
+      useDefault: false,
+      overrides: [
+        { method: "popup", minutes: 10 },
+        { method: "email", minutes: 10 },
+      ],
+    },
+  };
+}
+
+function oauthClientId() {
+  return chrome.runtime.getManifest().oauth2?.client_id || "";
+}
+
+function googleClientReady() {
+  const id = oauthClientId();
+  return Boolean(id) && !id.startsWith("REPLACE_WITH_");
+}
+
+function calendarAuthError(message) {
+  const text = String(message || "");
+  const redirect = chrome.identity.getRedirectURL();
+  if (/client_secret/i.test(text)) {
+    return "Paste the Web client secret into google-oauth.js as SAVEDIN_GOOGLE_CLIENT_SECRET, then reload SavedIn.";
+  }
+  if (/redirect_uri|custom uri scheme|invalid_request/i.test(text)) {
+    return `Google rejected the old custom-scheme sign-in. Create an OAuth client of type Web application, add this exact Authorized redirect URI: ${redirect} Then replace oauth2.client_id in manifest.json with that client ID and reload SavedIn.`;
+  }
+  if (!googleClientReady() || /bad client id|invalid_client|OAuth2 request failed/i.test(text)) {
+    return "Add your Google OAuth client id in manifest.json, then reload SavedIn.";
+  }
+  if (/not approved|did not approve|cancel|revoked|closed|user gesture|OAuth2 not granted/i.test(text)) {
+    return "Google sign-in was cancelled. Add to calendar needs access to your Google Calendar.";
+  }
+  return text || "Google Calendar was not connected.";
+}
+
+function tokenFresh(auth) {
+  return Boolean(auth?.accessToken) && auth.expiresAt > Date.now() + 60 * 1000;
+}
+
+function whenAuthReady() {
+  return new Promise((resolve) => whenAuthLoaded(resolve));
+}
+
+async function calendarToken() {
+  await whenAuthReady();
+  if (tokenFresh(memoryAuth)) return memoryAuth.accessToken;
+  if (memoryAuth?.refreshToken) {
+    await refreshAccessToken(memoryAuth.refreshToken);
+    return memoryAuth.accessToken;
+  }
+  throw new Error("Google Calendar was not connected. Click Add to calendar again.");
+}
+
+async function clearAccessToken() {
+  if (!memoryAuth) return;
+  memoryAuth = { ...memoryAuth, accessToken: "", expiresAt: 0 };
+  await chrome.storage.local.set({ [AUTH_STORAGE_KEY]: memoryAuth });
+}
+
+async function exchangeAuthCode(code, verifier, redirectUri) {
+  await saveTokenResponse(await requestGoogleToken({
+    client_id: oauthClientId(),
+    code,
+    code_verifier: verifier,
+    grant_type: "authorization_code",
+    redirect_uri: redirectUri,
+  }));
+}
+
+async function refreshAccessToken(refreshToken) {
+  const previous = refreshToken;
   try {
-    const auth = token || (await googleToken(false));
-    await fetch(
+    await saveTokenResponse(await requestGoogleToken({
+      client_id: oauthClientId(),
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+    }), previous);
+  } catch (error) {
+    memoryAuth = null;
+    await chrome.storage.local.remove(AUTH_STORAGE_KEY);
+    throw error;
+  }
+}
+
+async function requestGoogleToken(fields) {
+  const secret = typeof SAVEDIN_GOOGLE_CLIENT_SECRET === "string" ? SAVEDIN_GOOGLE_CLIENT_SECRET.trim() : "";
+  const body = new URLSearchParams(fields);
+  if (secret) body.set("client_secret", secret);
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(payload?.error_description || payload?.error || "Google did not return a token.");
+  }
+  return payload;
+}
+
+async function saveTokenResponse(payload, previousRefreshToken) {
+  memoryAuth = {
+    accessToken: payload.access_token || "",
+    expiresAt: Date.now() + Number(payload.expires_in || 3600) * 1000,
+    refreshToken: payload.refresh_token || previousRefreshToken || memoryAuth?.refreshToken || "",
+  };
+  await chrome.storage.local.set({ [AUTH_STORAGE_KEY]: memoryAuth });
+}
+
+function base64Url(bytes) {
+  let binary = "";
+  bytes.forEach((value) => {
+    binary += String.fromCharCode(value);
+  });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function rotr(count, value) {
+  return (value >>> count) | (value << (32 - count));
+}
+
+function sha256(data) {
+  const k = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ]);
+  const bitLen = data.length * 8;
+  const total = data.length + 1 + ((56 - ((data.length + 1) % 64) + 64) % 64) + 8;
+  const bytes = new Uint8Array(total);
+  bytes.set(data);
+  bytes[data.length] = 0x80;
+  const view = new DataView(bytes.buffer);
+  view.setUint32(total - 8, Math.floor(bitLen / 0x100000000));
+  view.setUint32(total - 4, bitLen >>> 0);
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+  const w = new Uint32Array(64);
+  for (let offset = 0; offset < bytes.length; offset += 64) {
+    for (let index = 0; index < 16; index += 1) w[index] = view.getUint32(offset + index * 4);
+    for (let index = 16; index < 64; index += 1) {
+      const s0 = rotr(7, w[index - 15]) ^ rotr(18, w[index - 15]) ^ (w[index - 15] >>> 3);
+      const s1 = rotr(17, w[index - 2]) ^ rotr(19, w[index - 2]) ^ (w[index - 2] >>> 10);
+      w[index] = (w[index - 16] + s0 + w[index - 7] + s1) >>> 0;
+    }
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    let f = h5;
+    let g = h6;
+    let h = h7;
+    for (let index = 0; index < 64; index += 1) {
+      const s1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + s1 + ch + k[index] + w[index]) >>> 0;
+      const s0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (s0 + maj) >>> 0;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+    h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0;
+    h7 = (h7 + h) >>> 0;
+  }
+  const out = new Uint8Array(32);
+  const outView = new DataView(out.buffer);
+  [h0, h1, h2, h3, h4, h5, h6, h7].forEach((value, index) => outView.setUint32(index * 4, value));
+  return out;
+}
+
+async function deleteCalendarEvent(post, token, retried) {
+  if (!post?.calendarEventId) return { ok: true };
+  try {
+    if (!googleClientReady()) {
+      return { ok: false, error: "Add your Google OAuth client id in manifest.json, then reload SavedIn." };
+    }
+    const auth = token || (await calendarToken(false));
+    const response = await fetch(
       `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(post.calendarEventId)}`,
       { method: "DELETE", headers: { Authorization: `Bearer ${auth}` } }
     );
+    if (response.status === 401 && !retried) {
+      await clearAccessToken();
+      return deleteCalendarEvent(post, await calendarToken(), true);
+    }
+    if (!response.ok && response.status !== 404 && response.status !== 410) {
+      return { ok: false, error: "Google Calendar could not remove this event." };
+    }
+    return { ok: true };
   } catch (error) {
     console.error("SavedIn: could not remove calendar event", error);
+    return { ok: false, error: calendarAuthError(error.message) };
   }
 }
 

@@ -78,5 +78,12 @@ const SavedInDeadline = (() => {
     return `${label} · no date in the post`;
   }
 
-  return { plan, formatWhen, formatDay, dateInputValue, isClosed, kindLabel, summary };
+  function eventTime(deadlineAt, now = Date.now()) {
+    if (typeof deadlineAt === "number" && deadlineAt > now) {
+      return { at: deadlineAt, fallback: false };
+    }
+    return { at: now + 24 * 60 * 60 * 1000, fallback: true };
+  }
+
+  return { plan, formatWhen, formatDay, dateInputValue, isClosed, kindLabel, summary, eventTime };
 })();

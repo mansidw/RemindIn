@@ -3,12 +3,24 @@
   "name": "SavedIn",
   "version": "1.2.0",
   "description": "Save your LinkedIn saved posts in this browser and browse them by author and hashtag.",
-  "permissions": ["storage", "unlimitedStorage", "alarms", "tabs", "notifications", "identity"],
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "alarms",
+    "tabs",
+    "notifications",
+    "identity"
+  ],
   "oauth2": {
-    "client_id": "REPLACE_WITH_GOOGLE_CLIENT_ID.apps.googleusercontent.com",
+    "client_id": "990099302914-37ssk9i89jqor26ic78m1lvk16k0diej.apps.googleusercontent.com",
     "scopes": ["https://www.googleapis.com/auth/calendar.events"]
   },
-  "host_permissions": ["https://www.linkedin.com/*", "https://api.groq.com/*"],
+  "host_permissions": [
+    "https://www.linkedin.com/*",
+    "https://api.groq.com/*",
+    "https://www.googleapis.com/*",
+    "https://oauth2.googleapis.com/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },

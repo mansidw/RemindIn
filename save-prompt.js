@@ -425,7 +425,7 @@ async function openShelfPrompt(post) {
     const remindWithoutLabel = Boolean(draft.deadline) && !draft.savedLabel;
     root.remove();
     promptOpen = false;
-    if (remindWithoutLabel) showShelfToast("I'll remind you once, in 30 seconds.");
+    if (remindWithoutLabel) showShelfToast("It's on your Google Calendar, under Added to calendar.");
   }
 
   function renderChoose() {
@@ -476,24 +476,38 @@ async function openShelfPrompt(post) {
     toggle.type = "button";
     toggle.className = "savedin-text-btn";
     toggle.textContent = draft.deadline ? "Added to calendar" : "Add to calendar";
-    const status = el("p", draft.deadline ? calendarStatus(draft.deadline) : "");
+    const status = el("p", draft.deadline ? calendarStatus(draft.deadline, draft.reminder) : "");
     status.className = draft.deadline ? "savedin-deadline-note" : "savedin-deadline-error";
     toggle.addEventListener("click", async () => {
       if (draft.deadline) {
-        draft.deadline = null;
-        deadlineTouched = true;
         toggle.disabled = true;
-        await sendMessage({ action: "clearReminder", urn: post.urn });
+        const cleared = await sendMessage({ action: "clearReminder", urn: post.urn });
         toggle.disabled = false;
+        if (!cleared?.ok) {
+          status.className = "savedin-deadline-error";
+          status.textContent = cleared?.error || "Could not remove this from Google Calendar.";
+          return;
+        }
+        draft.deadline = null;
+        draft.reminder = null;
+        deadlineTouched = true;
         toggle.textContent = "Add to calendar";
         status.className = "savedin-deadline-error";
         status.textContent = "";
         return;
       }
       toggle.disabled = true;
-      toggle.textContent = "Reading the post…";
+      toggle.textContent = "Connecting Google Calendar…";
       status.className = "savedin-deadline-error";
       status.textContent = "";
+      const connected = await sendMessage({ action: "connectCalendar" });
+      if (!connected?.ok) {
+        toggle.disabled = false;
+        toggle.textContent = "Add to calendar";
+        status.textContent = connected?.error || "Could not connect Google Calendar.";
+        return;
+      }
+      toggle.textContent = "Reading the post…";
       const result = await sendMessage({
         action: "readDeadline",
         text: post.text,
@@ -505,6 +519,7 @@ async function openShelfPrompt(post) {
         status.textContent = result?.error || "Could not read a deadline from this post.";
         return;
       }
+      toggle.textContent = "Adding to Google Calendar…";
       const scheduled = await sendMessage({
         action: "scheduleReminder",
         post,
@@ -513,14 +528,15 @@ async function openShelfPrompt(post) {
       toggle.disabled = false;
       if (!scheduled?.ok) {
         toggle.textContent = "Add to calendar";
-        status.textContent = scheduled?.error || "Could not set the reminder.";
+        status.textContent = scheduled?.error || "Could not add this to Google Calendar.";
         return;
       }
       deadlineTouched = true;
       draft.deadline = { deadlineAt: result.deadlineAt, kind: result.kind };
+      draft.reminder = scheduled.reminder;
       toggle.textContent = "Added to calendar";
       status.className = "savedin-deadline-note";
-      status.textContent = calendarStatus(draft.deadline);
+      status.textContent = calendarStatus(draft.deadline, draft.reminder);
     });
     wrap.append(toggle, status);
     return wrap;
@@ -577,11 +593,7 @@ async function openShelfPrompt(post) {
       el("p", `A short note for “${shelfLabel}”. What is useful here, or what matters most?`)
     );
     if (draft.deadline) {
-      const line = SavedInDeadline.summary({
-        deadlineKind: draft.deadline.kind,
-        deadlineAt: draft.deadline.deadlineAt,
-      });
-      panel.append(el("p", `${line}. I'll remind you once, in 30 seconds.`));
+      panel.append(el("p", calendarWhen(draft.deadline, draft.reminder)));
     }
     const note = field("Your note", "The company name, the diagram, the question to revise…", true);
     note.input.value = draft.note;
@@ -627,18 +639,32 @@ async function openShelfPrompt(post) {
   }
 }
 
-function calendarStatus(deadline) {
+function calendarWhen(deadline, reminder) {
+  const when = reminder?.remindAt ? SavedInDeadline.formatWhen(reminder.remindAt) : "";
+  if (reminder?.fallback) {
+    const why = deadline?.deadlineAt
+      ? "That deadline has already passed."
+      : "No deadline was in the post.";
+    return `${why} I put a reminder on your Google Calendar for ${when}.`;
+  }
   const line = SavedInDeadline.summary({
     deadlineKind: deadline.kind,
     deadlineAt: deadline.deadlineAt,
   });
-  return `${line}. I'll remind you once, in 30 seconds. It's under Added to calendar, or you can still pick another label.`;
+  return `${line}. It's on your Google Calendar for ${when}.`;
+}
+
+function calendarStatus(deadline, reminder) {
+  return `${calendarWhen(deadline, reminder)} It's under Added to calendar, or you can still pick another label.`;
 }
 
 function savedToast(result) {
   const name = result.shelf?.name || "your label";
   const reminder = result.reminder;
-  if (reminder?.later) return `Saved to ${name}. I'll remind you once, in 30 seconds.`;
+  if (reminder?.calendar) {
+    const when = reminder.remindAt ? SavedInDeadline.formatWhen(reminder.remindAt) : "";
+    return `Saved to ${name}. It's on your Google Calendar${when ? ` for ${when}` : ""}.`;
+  }
   return `Saved to ${name}.`;
 }
 
@@ -763,27 +789,44 @@ function watchFeedCalendar() {
 
 async function addPostToCalendar(card, button) {
   if (button.dataset.busy === "1") return;
+  const removing = button.dataset.added === "1";
+  button.dataset.busy = "1";
+  button.disabled = true;
+  if (!removing) button.textContent = "Connecting Google Calendar…";
+  const connected = removing ? null : sendMessage({ action: "connectCalendar" });
   expandSeeMore(card);
   await new Promise((resolve) => window.setTimeout(resolve, 350));
   const post = readPostCard(card);
   if (!post?.urn) {
+    button.dataset.busy = "";
+    button.disabled = false;
+    if (!removing) button.textContent = "Add to calendar";
     showShelfToast("SavedIn could not read this post.");
     return;
   }
-  if (button.dataset.added === "1") {
-    button.dataset.busy = "1";
-    button.disabled = true;
-    await sendMessage({ action: "clearReminder", urn: post.urn });
+  if (removing) {
+    const cleared = await sendMessage({ action: "clearReminder", urn: post.urn });
     button.dataset.busy = "";
-    button.dataset.added = "";
     button.disabled = false;
+    if (!cleared?.ok) {
+      button.textContent = "Added to calendar";
+      showShelfToast(cleared?.error || "Could not remove this from Google Calendar.");
+      return;
+    }
+    button.dataset.added = "";
     button.textContent = "Add to calendar";
-    showShelfToast("Reminder removed.");
+    showShelfToast("Removed from your Google Calendar.");
     return;
   }
 
-  button.dataset.busy = "1";
-  button.disabled = true;
+  const signedIn = await connected;
+  if (!signedIn?.ok) {
+    button.dataset.busy = "";
+    button.disabled = false;
+    button.textContent = "Add to calendar";
+    showShelfToast(signedIn?.error || "Could not connect Google Calendar.");
+    return;
+  }
   button.textContent = "Reading the post…";
   const result = await sendMessage({
     action: "readDeadline",
@@ -797,6 +840,7 @@ async function addPostToCalendar(card, button) {
     showShelfToast(result?.error || "Could not read a deadline from this post.");
     return;
   }
+  button.textContent = "Adding to Google Calendar…";
   const scheduled = await sendMessage({
     action: "scheduleReminder",
     post,
@@ -806,20 +850,19 @@ async function addPostToCalendar(card, button) {
   button.disabled = false;
   if (!scheduled?.ok) {
     button.textContent = "Add to calendar";
-    showShelfToast(scheduled?.error || "Could not set the reminder.");
+    showShelfToast(scheduled?.error || "Could not add this to Google Calendar.");
     return;
   }
   button.dataset.added = "1";
   button.textContent = "Added to calendar";
-  const line = SavedInDeadline.summary({
-    deadlineKind: result.kind,
-    deadlineAt: result.deadlineAt,
-  });
-  showShelfToast(
-    scheduled.reminder?.already
-      ? "This post was already reminded."
-      : `${line}. I'll remind you once, in 30 seconds. It's under Added to calendar.`
-  );
+  showShelfToast(feedCalendarToast(result, scheduled.reminder));
+}
+
+function feedCalendarToast(result, reminder) {
+  return `${calendarWhen(
+    { kind: result.kind, deadlineAt: result.deadlineAt },
+    reminder
+  )} It's under Added to calendar.`;
 }
 
 watchFeedCalendar();
@@ -845,7 +888,7 @@ function sendMessage(message) {
     }
     runtime.sendMessage(message, (response) => {
       if (runtime.lastError) {
-        resolve(null);
+        resolve({ ok: false, error: runtime.lastError.message });
         return;
       }
       resolve(response);

@@ -4,6 +4,8 @@ SavedIn is a Chrome extension that keeps your LinkedIn posts in this browser, le
 
 LinkedIn’s own Save and SavedIn’s library are separate. A post can sit in SavedIn even when you never click Save on LinkedIn.
 
+For unpacked-extension setup and a feature-by-feature test checklist, see [TESTING.md](TESTING.md).
+
 ## Features
 
 - **Library** — The toolbar icon opens SavedIn. The main screen lists your labels. Open a label to see its posts, or switch to **All posts**.
@@ -13,9 +15,7 @@ LinkedIn’s own Save and SavedIn’s library are separate. A post can sit in Sa
 - **Labels** — Create, rename, and delete labels. Each post can use a label you already have, or a new one. Deleting a label leaves the posts in the library as unlabeled.
 - **Save on LinkedIn** — Clicking Save on a LinkedIn post opens a SavedIn panel. Pick a label or create one, then add a short note about why the post is worth keeping. You can close the panel without choosing a label.
 - **Add to calendar on the feed** — Every post on the LinkedIn feed has an **Add to calendar** button, just left of the **···** menu. This does not use LinkedIn’s Save. The post is filed under a label named **Added to calendar**, which SavedIn creates the first time you need it. If that post already has another label, the other label stays.
-- **One reminder** — SavedIn reads the post, decides whether it is a job, hackathon, competition, or something else, and looks for a deadline date. It then sets one browser reminder. Right now that reminder fires 30 seconds later, so it can be tested quickly. Each post is reminded only once.
-- **The notification** — The title and message name the role and the company, or the competition or hackathon and who is running it. If the post names several companies, the notification lists the first three and adds “and more” when there are others. The person who posted is not used as the title. Clicking the notification opens the post.
-- **The reminder does not need LinkedIn** — Chrome or Brave has to be running. You can be on another site or in another app. If the browser was fully quit, a reminder that already came due appears the next time the browser starts, still only once.
+- **One Google Calendar reminder** — SavedIn reads the post, decides whether it is a job, hackathon, competition, or something else, and looks for a deadline date. The first time, Chrome asks you to sign in with Google and allow Calendar access. Later clicks reuse that sign-in. SavedIn then creates one event on that account’s primary calendar. If the post has a future deadline, the event is at that deadline. If it has no date, or the date has already passed, the event is 24 hours from when you add it. Google sends a popup and an email 10 minutes before the event, so the browser does not have to stay open.
 - **Local storage** — Posts, labels, and reminders stay in this browser. The library reads that store and does not call LinkedIn on its own.
 
 ## User journey
@@ -27,7 +27,8 @@ LinkedIn’s own Save and SavedIn’s library are separate. A post can sit in Sa
 3. Turn on **Developer mode**.
 4. Click **Load unpacked** and select this folder.
 5. Put a free Groq key in `groq-key.js` as `SAVEDIN_GROQ_KEY`. Get one from [Groq’s console](https://console.groq.com/keys). That file stays on this machine. People using a finished extension do not paste a key.
-6. Reload the extension, then refresh any LinkedIn tab that was already open. An already-open LinkedIn tab keeps the previous copy of SavedIn until you refresh it.
+6. Connect Google Calendar once. In [Google Cloud Console](https://console.cloud.google.com/), create a project, enable the Google Calendar API, and configure the OAuth consent screen. Add the Gmail account you will test with as a test user. Create an OAuth client of type **Web application**. Under Authorized redirect URIs, add `https://<extension-id>.chromiumapp.org/` using the ID shown for SavedIn on `chrome://extensions/`, including the final slash. Paste that client ID into `oauth2.client_id` in `manifest.json`. Paste the client secret into `google-oauth.js` as `SAVEDIN_GOOGLE_CLIENT_SECRET`. A Chrome Extension client uses a custom redirect scheme that Google now rejects.
+7. Reload the extension, then refresh any LinkedIn tab that was already open. An already-open LinkedIn tab keeps the previous copy of SavedIn until you refresh it.
 
 ### Bring in posts you already saved on LinkedIn
 
@@ -46,33 +47,31 @@ Posts you added only with **Add to calendar** are kept even if they never appear
 1. On LinkedIn, open the **···** menu on a post and click **Save**.
 2. SavedIn opens a panel: **Save to a label**.
 3. Choose a label, or create one, then write a short note and click **Save label**.
-4. Or click **Add to calendar** and close the panel. The post is stored under **Added to calendar**, and the reminder is set. You can still pick a different label afterward.
+4. Or click **Add to calendar**. The first time, sign in with Google and allow Calendar access. The post is stored under **Added to calendar**, and the event is added to that Google Calendar. You can still pick a different label afterward.
 
 Closing the panel without either action leaves LinkedIn’s own Save as it is. SavedIn does not file that post.
 
 ### Add a feed post without saving it on LinkedIn
 
 1. On the LinkedIn home feed, click **Add to calendar** on the post.
-2. The button changes to **Reading the post…**, then **Added to calendar**.
-3. SavedIn stores the post under **Added to calendar** and sets the one reminder.
-4. Click **Added to calendar** again on that same page if you want the reminder removed. The post stays in the library.
+2. The button changes to **Connecting Google Calendar…**, then **Reading the post…**, then **Added to calendar**.
+3. SavedIn stores the post under **Added to calendar** and creates the Google Calendar event. The event description includes the link back to the post.
+4. Click **Added to calendar** again on that same page if you want the event removed from Google Calendar. The post stays in the library.
 
-Scroll away and the button can say **Add to calendar** again. The stored post is still one row, keyed by the post’s LinkedIn id. A second click does not create a second reminder.
+Scroll away and the button can say **Add to calendar** again. The stored post is still one row, keyed by the post’s LinkedIn id. Adding it again replaces the previous event.
 
-### Get the reminder and open the post
+### See the reminder on Google Calendar
 
-1. Keep the browser running. A LinkedIn tab is not required.
-2. About 30 seconds after you add the post, a desktop notification appears.
-3. For a job, the title looks like **SDE 2 at Company A**. Several companies look like **SDE 2 at Amazon, Google, Microsoft and more**.
-4. Click the notification. The post opens in a new tab.
-
-A post that was already reminded will not notify you again. Add a different post when you want to test another notification.
+1. Open Google Calendar for the account you signed in with.
+2. If the post had a future deadline, the event is at the end of that day. Otherwise it is 24 hours after you clicked **Add to calendar**.
+3. Google reminds you 10 minutes before the event, by popup and by email. SavedIn does not send its own browser notification for this.
+4. Open the event to get the LinkedIn link.
 
 ### Come back later
 
 1. Click the SavedIn icon.
 2. Open **Added to calendar**, or any other label, or **All posts**.
-3. Click a post card to change its label, edit the note, or remove the deadline before the reminder has been sent.
+3. Click a post card to change its label, edit the note, or remove the deadline. Removing the deadline also deletes the Google Calendar event.
 4. Use **New label** to add a label. **Edit** on a label renames it or deletes it. Deleted labels do not delete posts.
 
 ## How it is built
@@ -82,10 +81,10 @@ A post that was already reminded will not notify you again. Add a different post
 - `content.js` — Scrolls the saved-posts page and reads each card.
 - `save-prompt.js` — The Save panel, and the **Add to calendar** button on the feed.
 - `content.css` — Styles for the progress panel, the save panel, and the feed button.
-- `background.js` — Stores posts, opens the library, schedules the one reminder, and shows the notification.
+- `background.js` — Stores posts, opens the library, signs in to Google, and creates or removes the Calendar event.
 - `db.js` — IndexedDB store used by the service worker and the library page.
 - `deadline.js` — How a deadline is described in the library and the panel.
-- `llm.js` — Asks Groq to read the deadline and write the notification.
+- `llm.js` — Asks Groq to read the deadline from the post.
 - `groq-key.js` — The Groq key for this copy of the extension. It is not committed.
 - `images/savedin_icon.png` — Toolbar and notification icon.
 
@@ -96,7 +95,8 @@ A post that was already reminded will not notify you again. Add a different post
 - A full fetch stops after several scrolls in a row add nothing new, or after a fixed number of scrolls. It does not receive a complete count from LinkedIn.
 - The first fetch can take several minutes. Sync recent is shorter and only covers the top of the list.
 - After you reload the extension, refresh LinkedIn tabs that were already open.
-- The 30-second reminder is the current testing delay. Each post is still reminded only once.
+- Add to calendar uses the Google account you approve the first time. A later click does not ask you to sign in again unless that access is revoked.
+- The event is on your primary Google Calendar. Google’s own reminder settings deliver the popup and the email.
 
 ## License
 
