@@ -6,18 +6,24 @@ const SavedInLlm = (() => {
     const iso = `${today.getFullYear()}-${month}-${day}`;
     return [
       "Read this LinkedIn post and reply with JSON only.",
-      '{"kind":"job|hackathon|competition|other","date":"YYYY-MM-DD"}',
+      '{"kind":"job|hackathon|competition|other","date":"YYYY-MM-DD","label":"short action"}',
       "kind is the deadline this post is about: a job application, a hackathon, a competition, or other.",
       "date is the application or submission deadline written in the post.",
       `Today is ${iso}. Turn phrases like "this Friday" or "15 Oct" into that calendar date.`,
       "If the post has no deadline date, set date to an empty string.",
+      "label is the Google Calendar event name. Keep it under 60 characters.",
+      "Name the company, role, hackathon, or competition in the post. Never use the author's name.",
+      "A hiring post looks like: Apply at Stripe. A role looks like: Apply for SDE at Amazon.",
+      "Several companies look like: Apply at Amazon, Google and more.",
+      "A hackathon looks like: Register for HackMIT. A competition looks like: Submit to Kaggle Titanic.",
+      "Anything else is a short action from the post, such as: Attend the system design webinar.",
       `Author: ${authorName || "Unknown"}`,
       "Post:",
       (postText || "").slice(0, 6000),
     ].join("\n");
   }
 
-  function parseDeadline(raw) {
+  function parseDeadline(raw, authorName) {
     const match = String(raw || "").match(/\{[\s\S]*\}/);
     if (!match) return null;
     let data;
@@ -43,10 +49,34 @@ const SavedInLlm = (() => {
       );
       if (!Number.isNaN(parsed.getTime())) deadlineAt = parsed.getTime();
     }
+    const resolvedKind = allowed.includes(kind) ? kind : "other";
     return {
-      kind: allowed.includes(kind) ? kind : "other",
+      kind: resolvedKind,
       deadlineAt,
+      label: eventLabel(resolvedKind, data.label, authorName),
     };
+  }
+
+  function eventLabel(kind, raw, authorName) {
+    let text = String(raw || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^["'“”]+|["'“”]+$/g, "")
+      .trim();
+    if (text.length > 80) text = `${text.slice(0, 79).trim()}`;
+    const author = String(authorName || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+    if (!text || (author && text.toLowerCase() === author)) return defaultEventLabel(kind);
+    return text;
+  }
+
+  function defaultEventLabel(kind) {
+    if (kind === "job") return "Apply";
+    if (kind === "hackathon") return "Register for hackathon";
+    if (kind === "competition") return "Submit entry";
+    return "Revisit this post";
   }
 
   async function groq(system, user, maxTokens, temperature) {
@@ -102,7 +132,7 @@ const SavedInLlm = (() => {
     return groq(
       "Reply with one JSON object only. No markdown.",
       prompt,
-      120,
+      220,
       0,
     );
   }
@@ -157,6 +187,7 @@ const SavedInLlm = (() => {
     try {
       const parsed = parseDeadline(
         await readFromGroq(promptFor(postText, authorName)),
+        authorName,
       );
       if (!parsed)
         return {

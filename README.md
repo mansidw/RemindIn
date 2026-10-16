@@ -15,7 +15,8 @@ For unpacked-extension setup and a feature-by-feature test checklist, see [TESTI
 - **Labels** — Create, rename, and delete labels. Each post can use a label you already have, or a new one. Deleting a label leaves the posts in the library as unlabeled.
 - **Save on LinkedIn** — Clicking Save on a LinkedIn post opens a SavedIn panel. Pick a label or create one, then add a short note about why the post is worth keeping. You can close the panel without choosing a label.
 - **Add to calendar on the feed** — Every post on the LinkedIn feed has an **Add to calendar** button, just left of the **···** menu. This does not use LinkedIn’s Save. The post is filed under a label named **Added to calendar**, which SavedIn creates the first time you need it. If that post already has another label, the other label stays.
-- **One Google Calendar reminder** — SavedIn reads the post, decides whether it is a job, hackathon, competition, or something else, and looks for a deadline date. The first time, Chrome asks you to sign in with Google and allow Calendar access. Later clicks reuse that sign-in. SavedIn then creates one event on that account’s primary calendar. If the post has a future deadline, the event is at that deadline. If it has no date, or the date has already passed, the event is 24 hours from when you add it. Google sends a popup and an email 10 minutes before the event, so the browser does not have to stay open.
+- **One Google Calendar reminder** — SavedIn reads the post, decides whether it is a job, hackathon, competition, or something else, and looks for a deadline date. The first time, Chrome asks you to sign in with Google and allow Calendar access. Later clicks reuse that sign-in. SavedIn then creates one event on that account’s primary calendar. The event name is a short action from the post, such as “Apply at Stripe” or “Register for HackMIT”, rather than the person who posted it. If the post has a future deadline, the event is at that deadline. If it has no date, or the date has already passed, the event is 24 hours from when you add it. The message then says only when the reminder is, and does not say that a date was missing. Google sends a popup and an email 10 minutes before the event, so the browser does not have to stay open.
+- **Download Excel** — **Download Excel** on the library page saves every stored post as an `.xlsx` file on this computer. Columns include author, headline, post text, hashtags, label, note, calendar event name, deadline, reminder, and the LinkedIn link. The file is built in the browser.
 - **Local storage** — Posts, labels, and reminders stay in this browser. The library reads that store and does not call LinkedIn on its own.
 
 ## User journey
@@ -38,7 +39,7 @@ For unpacked-extension setup and a feature-by-feature test checklist, see [TESTI
 4. Leave that LinkedIn tab open until the corner panel says the fetch is done.
 5. Come back to the library. Posts that have no label yet are under **Unlabeled**.
 
-**Sync recent** checks the top of the saved-posts list. Only a finished full fetch can mark posts that never appeared as no longer saved. An hourly nudge can suggest a sync. It does not scrape in the background.
+**Sync recent** checks the top of the saved-posts list. After the first full fetch, that button stays the everyday action and the longer one is labeled **Scan entire list**. Only a finished full fetch can mark posts that never appeared as no longer saved. An hourly nudge can suggest a sync. It does not scrape in the background.
 
 Posts you added only with **Add to calendar** are kept even if they never appear on LinkedIn’s saved-posts page.
 
@@ -63,7 +64,7 @@ Scroll away and the button can say **Add to calendar** again. The stored post is
 ### See the reminder on Google Calendar
 
 1. Open Google Calendar for the account you signed in with.
-2. If the post had a future deadline, the event is at the end of that day. Otherwise it is 24 hours after you clicked **Add to calendar**.
+2. The event title is the short action from the post, such as “Apply at Stripe”. If the post had a future deadline, the event is at the end of that day. Otherwise it is 24 hours after you clicked **Add to calendar**.
 3. Google reminds you 10 minutes before the event, by popup and by email. SavedIn does not send its own browser notification for this.
 4. Open the event to get the LinkedIn link.
 
@@ -73,11 +74,13 @@ Scroll away and the button can say **Add to calendar** again. The stored post is
 2. Open **Added to calendar**, or any other label, or **All posts**.
 3. Click a post card to change its label, edit the note, or remove the deadline. Removing the deadline also deletes the Google Calendar event.
 4. Use **New label** to add a label. **Edit** on a label renames it or deletes it. Deleted labels do not delete posts.
+5. Click **Download Excel** to save the whole library as a spreadsheet. An empty library does not create a file.
 
 ## How it is built
 
 - `manifest.json` — Extension configuration. The toolbar icon opens the library.
-- `dashboard.html`, `dashboard.js`, `dashboard.css` — Library, labels, and post cards.
+- `dashboard.html`, `dashboard.js`, `dashboard.css` — Library, labels, post cards, and the Excel download.
+- `excel.js` — Builds the `.xlsx` file in the browser.
 - `content.js` — Scrolls the saved-posts page and reads each card.
 - `save-prompt.js` — The Save panel, and the **Add to calendar** button on the feed.
 - `content.css` — Styles for the progress panel, the save panel, and the feed button.
@@ -86,6 +89,7 @@ Scroll away and the button can say **Add to calendar** again. The stored post is
 - `deadline.js` — How a deadline is described in the library and the panel.
 - `llm.js` — Asks Groq to read the deadline from the post.
 - `groq-key.js` — The Groq key for this copy of the extension. It is not committed.
+- `google-oauth.js` — The Google Web client secret for this copy of the extension. It is not committed.
 - `images/savedin_icon.png` — Toolbar and notification icon.
 
 ## Notes

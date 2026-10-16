@@ -164,7 +164,7 @@ const SavedInDB = (() => {
 
   function deadlineFields(existing, incoming) {
     const times = ["deadlineAt", "remindAt", "reminderSentAt"];
-    const text = ["deadlineKind", "calendarEventId", "calendarEventUrl"];
+    const text = ["deadlineKind", "eventLabel", "calendarEventId", "calendarEventUrl"];
     const fields = {};
     times.forEach((key) => {
       fields[key] = Object.prototype.hasOwnProperty.call(incoming, key)
@@ -387,6 +387,7 @@ const SavedInDB = (() => {
         remindAt: null,
         reminderSentAt: saved.reminderSentAt,
         deadlineKind: saved.deadlineKind || "",
+        eventLabel: saved.eventLabel || "",
         calendarEventId: saved.calendarEventId || "",
         calendarEventUrl: saved.calendarEventUrl || "",
       };
@@ -397,6 +398,7 @@ const SavedInDB = (() => {
         remindAt: null,
         reminderSentAt: null,
         deadlineKind: "",
+        eventLabel: "",
         calendarEventId: saved?.calendarEventId || "",
         calendarEventUrl: saved?.calendarEventUrl || "",
       };
@@ -406,6 +408,7 @@ const SavedInDB = (() => {
       remindAt: saved?.remindAt && saved.remindAt > Date.now() ? saved.remindAt : null,
       reminderSentAt: null,
       deadlineKind: deadline.kind || "",
+      eventLabel: deadline.label || "",
       calendarEventId: saved?.calendarEventId || "",
       calendarEventUrl: saved?.calendarEventUrl || "",
     };

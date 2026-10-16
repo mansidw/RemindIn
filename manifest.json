@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SavedIn",
   "version": "1.2.0",
-  "description": "Save your LinkedIn saved posts in this browser and browse them by author and hashtag.",
+  "description": "Keep LinkedIn posts in this browser, file them with labels, and add a Google Calendar reminder.",
   "permissions": [
     "storage",
     "unlimitedStorage",

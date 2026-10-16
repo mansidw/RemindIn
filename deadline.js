@@ -75,7 +75,8 @@ const SavedInDeadline = (() => {
     if (!kind && !post?.deadlineAt) return "";
     const label = kindLabel(kind);
     if (post.deadlineAt) return `${label} · ${formatDay(post.deadlineAt)}`;
-    return `${label} · no date in the post`;
+    if (post.remindAt) return `${label} · ${formatDay(post.remindAt)}`;
+    return label;
   }
 
   function eventTime(deadlineAt, now = Date.now()) {

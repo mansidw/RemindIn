@@ -31,6 +31,7 @@ document.getElementById("showRemoved").addEventListener("change", (event) => {
 });
 
 document.getElementById("newLabelBtn").addEventListener("click", () => openShelfEditor(null));
+document.getElementById("exportBtn").addEventListener("click", downloadExcel);
 document.getElementById("shelfDialogClose").addEventListener("click", closeShelfEditor);
 document.getElementById("shelfDialogBackdrop").addEventListener("click", closeShelfEditor);
 document.getElementById("shelfForm").addEventListener("submit", saveShelfEditor);
@@ -86,10 +87,89 @@ async function refresh() {
   render();
 }
 
+async function downloadExcel() {
+  const button = document.getElementById("exportBtn");
+  button.disabled = true;
+  const previous = button.textContent;
+  button.textContent = "Preparing…";
+  try {
+    const posts = await SavedInDB.getAllPosts({ includeRemoved: true });
+    if (!posts.length) {
+      statusEl.classList.remove("error");
+      statusEl.textContent = "No posts to download yet.";
+      return;
+    }
+    const shelves = await SavedInDB.getShelves();
+    const labels = new Map(shelves.map((shelf) => [shelf.id, shelf.name]));
+    const rows = [
+      [
+        "Author",
+        "Headline",
+        "Post",
+        "Hashtags",
+        "Label",
+        "Note",
+        "Calendar event",
+        "Deadline",
+        "Reminder",
+        "Link",
+        "Saved",
+        "Removed from LinkedIn saves",
+      ],
+    ];
+    posts.forEach((post) => {
+      rows.push([
+        post.authorName || "",
+        post.headline || "",
+        post.text || "",
+        (post.hashtags || []).map((tag) => `#${tag}`).join(" "),
+        labels.get(post.shelfId) || "",
+        post.shelfNote || "",
+        post.eventLabel || "",
+        post.deadlineAt ? SavedInDeadline.formatDay(post.deadlineAt) : "",
+        post.remindAt ? SavedInDeadline.formatWhen(post.remindAt) : "",
+        post.url || "",
+        post.capturedAt ? new Date(post.capturedAt).toLocaleString() : "",
+        post.removed ? "Yes" : "",
+      ]);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const bytes = SavedInExcel.build(rows);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const blob = new Blob([bytes], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `savedin-posts-${stamp}.xlsx`;
+    link.click();
+    URL.revokeObjectURL(url);
+    statusEl.classList.remove("error");
+    statusEl.textContent = `Downloaded ${posts.length} ${posts.length === 1 ? "post" : "posts"}.`;
+  } catch (error) {
+    statusEl.textContent = error.message || "Could not download the Excel file.";
+    statusEl.classList.add("error");
+  } finally {
+    button.disabled = false;
+    button.textContent = previous;
+  }
+}
+
 function render() {
+  updateFetchActions();
   renderStatus();
   renderStats();
   renderLibrary();
+}
+
+function updateFetchActions() {
+  const fetched = Boolean(state.sync?.lastFullSync);
+  const syncBtn = document.getElementById("syncBtn");
+  const setupBtn = document.getElementById("setupBtn");
+  syncBtn.classList.toggle("primary", fetched);
+  setupBtn.classList.toggle("primary", !fetched);
+  setupBtn.textContent = fetched ? "Scan entire list" : "Fetch all saved posts";
 }
 
 function renderStatus() {
@@ -114,7 +194,9 @@ function renderStatus() {
   }
 
   if (sync.syncSuggested) {
-    statusEl.textContent = "Saved posts may be out of date. Run Sync recent or Fetch all.";
+    statusEl.textContent = state.sync?.lastFullSync
+      ? "Saved posts may be out of date. Run Sync recent, or scan the entire list."
+      : "Saved posts may be out of date. Run Sync recent or Fetch all saved posts.";
     return;
   }
 
@@ -141,7 +223,6 @@ function renderStats() {
 function renderLibrary() {
   document.getElementById("newLabelBtn").hidden = state.view !== "label";
   libraryEl.replaceChildren();
-  appendComingUp();
 
   if (state.view === "all") {
     renderPostList(filteredPosts());
@@ -498,25 +579,6 @@ function filteredPosts() {
       .toLowerCase();
     return haystack.includes(state.query);
   });
-}
-
-function appendComingUp() {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const upcoming = state.posts
-    .filter((post) => {
-      const when = post.calendarEventId ? post.remindAt : post.deadlineAt;
-      return when && when >= start && !post.removed && !SavedInDeadline.isClosed(post);
-    })
-    .sort((a, b) => (a.calendarEventId ? a.remindAt : a.deadlineAt) - (b.calendarEventId ? b.remindAt : b.deadlineAt))
-    .slice(0, 4);
-  if (!upcoming.length) return;
-  const line = document.createElement("p");
-  line.className = "coming-up";
-  line.textContent = `Coming up: ${upcoming
-    .map((post) => `${post.authorName || post.shelfNote || "Saved post"} · ${SavedInDeadline.summary(post)}`)
-    .join(", ")}`;
-  libraryEl.appendChild(line);
 }
 
 function postGrid(posts) {

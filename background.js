@@ -1,4 +1,16 @@
-importScripts("groq-key.js", "google-oauth.js", "deadline.js", "llm.js", "db.js");
+function loadOptionalScript(file) {
+  try {
+    importScripts(file);
+  } catch (error) {
+    console.error("SavedIn: optional file missing", file);
+  }
+}
+
+loadOptionalScript("groq-key.js");
+loadOptionalScript("google-oauth.js");
+if (typeof SAVEDIN_GROQ_KEY !== "string") self.SAVEDIN_GROQ_KEY = "";
+if (typeof SAVEDIN_GOOGLE_CLIENT_SECRET !== "string") self.SAVEDIN_GOOGLE_CLIENT_SECRET = "";
+importScripts("deadline.js", "llm.js", "db.js");
 
 const DASHBOARD_URL = chrome.runtime.getURL("dashboard.html");
 const SETUP_URL = "https://www.linkedin.com/my-items/saved-posts/?SavedIn_setup=true";
@@ -209,6 +221,7 @@ async function handleMessage(request) {
             ...request.post,
             deadlineAt: deadline.deadlineAt || null,
             deadlineKind: deadline.kind || "",
+            eventLabel: deadline.label || "",
             reminderOnly: false,
             localOnly: true,
             ...(shelf ? { shelfId: shelf.id } : {}),
@@ -237,6 +250,7 @@ async function handleMessage(request) {
           deadlineAt: existing.reminderSentAt ? existing.deadlineAt : null,
           remindAt: null,
           deadlineKind: existing.reminderSentAt ? existing.deadlineKind : "",
+          eventLabel: existing.reminderSentAt ? existing.eventLabel : "",
           calendarEventId: "",
           calendarEventUrl: "",
         });
@@ -514,18 +528,32 @@ async function calendarFetch(token, post, method) {
   });
 }
 
+function calendarTitle(post) {
+  const label = String(post.eventLabel || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+  if (label) return label;
+  if (post.deadlineKind === "job") return "Apply";
+  if (post.deadlineKind === "hackathon") return "Register for hackathon";
+  if (post.deadlineKind === "competition") return "Submit entry";
+  const topic = String(post.headline || post.text || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
+  return topic || "Revisit this post";
+}
+
 function calendarEventBody(post) {
   const start = post.remindAt;
   const onDeadline = post.deadlineAt && start === post.deadlineAt;
-  const who = (post.authorName || post.shelfNote || "Saved post").replace(/\s+/g, " ").trim().slice(0, 80);
-  const kind = SavedInDeadline.kindLabel(post.deadlineKind);
   const whenLine = onDeadline
     ? `Deadline ${SavedInDeadline.formatDay(post.deadlineAt)}`
     : post.deadlineAt
       ? `The deadline in the post (${SavedInDeadline.formatDay(post.deadlineAt)}) has passed. This reminder is 24 hours after you added it.`
-      : "No deadline was in the post. This reminder is 24 hours after you added it.";
+      : "";
   return {
-    summary: onDeadline ? `${kind} deadline · ${who}` : `Revisit · ${who}`,
+    summary: calendarTitle(post),
     description: [post.url, whenLine, (post.text || "").replace(/\s+/g, " ").trim().slice(0, 500)]
       .filter(Boolean)
       .join("\n\n"),

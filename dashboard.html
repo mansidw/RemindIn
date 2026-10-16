@@ -21,21 +21,33 @@
     </div>
     <header class="topbar">
       <div class="brand">
-        <img src="images/savedin_icon.png" alt="" width="40" height="40" />
-        <div>
-          <h1>SavedIn</h1>
-          <p id="subtitle">Saved LinkedIn posts stored in this browser.</p>
-        </div>
+        <h1>SavedIn</h1>
+        <p id="subtitle">Saved LinkedIn posts stored in this browser.</p>
       </div>
-      <div class="topbar-actions">
-        <button id="syncBtn" type="button">Sync recent</button>
-        <button id="setupBtn" class="primary" type="button">Fetch all saved posts</button>
+      <div class="topbar-side">
+        <section id="stats" class="stats" aria-label="Library summary"></section>
+        <div class="topbar-actions">
+          <button
+            id="syncBtn"
+            type="button"
+            class="tip"
+            data-tip="Only the newest saved posts. The rest of the list is left alone, so this stays quick."
+          >
+            Sync recent
+          </button>
+          <button
+            id="setupBtn"
+            class="primary tip"
+            type="button"
+            data-tip="Walks the whole saved-posts list. It takes longer, and it is how SavedIn notices posts you unsaved on LinkedIn."
+          >
+            Fetch all saved posts
+          </button>
+        </div>
       </div>
     </header>
 
     <p id="status" class="status" role="status"></p>
-
-    <section id="stats" class="stats" aria-label="Library summary"></section>
 
     <div class="toolbar">
       <input id="search" type="search" placeholder="Search posts, authors, hashtags" />
@@ -50,6 +62,14 @@
         <input id="showRemoved" type="checkbox" />
         Show posts no longer saved
       </label>
+      <button
+        type="button"
+        id="exportBtn"
+        class="export-btn tip"
+        data-tip="Downloads every post in this library as an Excel file. It stays on this computer."
+      >
+        Download Excel
+      </button>
     </div>
 
     <main id="library"></main>
@@ -119,6 +139,7 @@
 
     <script src="deadline.js"></script>
     <script src="db.js"></script>
+    <script src="excel.js"></script>
     <script src="dashboard.js"></script>
   </body>
 </html>

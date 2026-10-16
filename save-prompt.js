@@ -523,7 +523,7 @@ async function openShelfPrompt(post) {
       const scheduled = await sendMessage({
         action: "scheduleReminder",
         post,
-        deadline: { deadlineAt: result.deadlineAt, kind: result.kind },
+        deadline: { deadlineAt: result.deadlineAt, kind: result.kind, label: result.label },
       });
       toggle.disabled = false;
       if (!scheduled?.ok) {
@@ -532,7 +532,7 @@ async function openShelfPrompt(post) {
         return;
       }
       deadlineTouched = true;
-      draft.deadline = { deadlineAt: result.deadlineAt, kind: result.kind };
+      draft.deadline = { deadlineAt: result.deadlineAt, kind: result.kind, label: result.label };
       draft.reminder = scheduled.reminder;
       toggle.textContent = "Added to calendar";
       status.className = "savedin-deadline-note";
@@ -642,10 +642,12 @@ async function openShelfPrompt(post) {
 function calendarWhen(deadline, reminder) {
   const when = reminder?.remindAt ? SavedInDeadline.formatWhen(reminder.remindAt) : "";
   if (reminder?.fallback) {
-    const why = deadline?.deadlineAt
-      ? "That deadline has already passed."
-      : "No deadline was in the post.";
-    return `${why} I put a reminder on your Google Calendar for ${when}.`;
+    if (deadline?.deadlineAt) {
+      return `That deadline has already passed. I put a reminder on your Google Calendar for ${when}.`;
+    }
+    return when
+      ? `It's on your Google Calendar for ${when}.`
+      : "It's on your Google Calendar.";
   }
   const line = SavedInDeadline.summary({
     deadlineKind: deadline.kind,
@@ -733,13 +735,45 @@ const POST_MENU = [
   '[role="button"][aria-label*="control menu" i]',
   'button[aria-label*="more actions" i]',
   '[role="button"][aria-label*="more actions" i]',
-  'button[aria-label*="dismiss" i]',
-  '[role="button"][aria-label*="dismiss" i]',
-  'button[aria-label*="hide post" i]',
+  'button[aria-label="More" i]',
+  '[role="button"][aria-label="More" i]',
   'button.feed-shared-control-menu__trigger',
   'button:has([data-test-icon*="overflow"])',
   'button:has(use[href*="overflow"])',
 ].join(", ");
+
+const SHARE_COMPOSER = [
+  ".share-box",
+  ".share-box-feed-entry",
+  ".share-creation-state",
+  ".share-box__wrapper",
+  "[data-view-name='share-box']",
+  "[data-view-name='share-creation-state']",
+  "[data-view-name='share-compose']",
+].join(", ");
+
+function isShareComposer(node) {
+  if (!node?.closest) return false;
+  if (node.closest(SHARE_COMPOSER)) return true;
+  const dialog = node.closest("[role='dialog']");
+  if (!dialog || dialog.querySelector(POST_ROOT)) return false;
+  return /share your thoughts|post to anyone|start a post/i.test(dialog.innerText || "");
+}
+
+function isDismissControl(menu) {
+  const label = `${menu.getAttribute?.("aria-label") || ""} ${menu.innerText || ""}`;
+  if (/control menu|more actions|^more$/i.test(label.trim())) return false;
+  return /dismiss|close|hide post/i.test(label);
+}
+
+function feedPostForMenu(menu) {
+  if (!(menu instanceof HTMLElement)) return null;
+  if (menu.closest("#savedin-shelf-root") || isShareComposer(menu) || isDismissControl(menu)) return null;
+  const card = menu.closest(POST_ROOT) || findPostCard(menu) || cardAround(menu);
+  if (!card || card === document.body || isShareComposer(card)) return null;
+  if (card.matches?.("main, [role='main']")) return null;
+  return card;
+}
 
 function postAroundMenu(menu) {
   let current = menu.parentElement;
@@ -754,11 +788,14 @@ function postAroundMenu(menu) {
 
 function watchFeedCalendar() {
   const scan = () => {
+    document.querySelectorAll(".savedin-calendar-btn").forEach((button) => {
+      const menu = button.nextElementSibling;
+      if (menu && feedPostForMenu(menu)) return;
+      if (!feedPostForMenu(button)) button.remove();
+    });
     document.querySelectorAll(POST_MENU).forEach((menu) => {
-      if (!(menu instanceof HTMLElement)) return;
-      if (menu.closest("#savedin-shelf-root")) return;
       if (!menu.offsetParent && !menu.getClientRects().length) return;
-      const card = cardAround(menu) || findPostCard(menu) || menu.closest(POST_ROOT) || postAroundMenu(menu);
+      const card = feedPostForMenu(menu);
       if (!card || card.querySelector(".savedin-calendar-btn")) return;
       const button = document.createElement("button");
       button.type = "button";
@@ -844,7 +881,7 @@ async function addPostToCalendar(card, button) {
   const scheduled = await sendMessage({
     action: "scheduleReminder",
     post,
-    deadline: { deadlineAt: result.deadlineAt, kind: result.kind },
+    deadline: { deadlineAt: result.deadlineAt, kind: result.kind, label: result.label },
   });
   button.dataset.busy = "";
   button.disabled = false;
