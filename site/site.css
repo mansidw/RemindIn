@@ -1,0 +1,177 @@
+:root {
+  color-scheme: light;
+  --ink: #1d2226;
+  --muted: #5e6a75;
+  --line: #d6e4f0;
+  --blue: #0a66c2;
+  --paper: #f4f9fd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Raleway, "Google Sans", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+a {
+  color: var(--blue);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.wrap {
+  width: min(920px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 36px 0 72px;
+}
+
+header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.wordmark {
+  margin: 0;
+  color: var(--blue);
+  font-size: clamp(48px, 8vw, 84px);
+  font-weight: 650;
+  letter-spacing: -0.05em;
+  line-height: 0.86;
+}
+
+.wordmark a {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+nav {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+nav a {
+  border-radius: 999px;
+  padding: 8px 14px;
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+nav a:hover {
+  background: #e8f3fc;
+  text-decoration: none;
+}
+
+nav a[aria-current="page"] {
+  background: var(--blue);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+h1 {
+  margin: 28px 0 0;
+  color: var(--blue);
+  font-size: clamp(40px, 6vw, 64px);
+  font-weight: 650;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+}
+
+.lead {
+  max-width: 42rem;
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.actions a {
+  border-radius: 999px;
+  padding: 10px 16px;
+  text-decoration: none;
+}
+
+.actions a.primary {
+  background: var(--blue);
+  color: #ffffff;
+}
+
+.actions a.primary:hover {
+  background: #004182;
+  text-decoration: none;
+}
+
+.actions a.quiet {
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+
+.actions a.quiet:hover {
+  background: #e8f3fc;
+  text-decoration: none;
+}
+
+section {
+  margin-top: 48px;
+  padding-top: 22px;
+  border-top: 3px solid var(--blue);
+}
+
+h2 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: -0.03em;
+}
+
+p,
+li {
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+p {
+  margin: 12px 0 0;
+}
+
+ul {
+  margin: 12px 0 0;
+  padding-left: 1.2rem;
+}
+
+li + li {
+  margin-top: 8px;
+}
+
+footer {
+  margin-top: 56px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+footer p {
+  margin: 0;
+  font-size: 14px;
+}

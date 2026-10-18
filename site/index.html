@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SavedIn</title>
+    <meta
+      name="description"
+      content="SavedIn is a Chrome extension that keeps LinkedIn posts in this browser and adds a reminder to Google Calendar."
+    />
+    <link rel="icon" href="images/savedin_icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,400..800;1,400..800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <p class="wordmark"><a href="./">SavedIn</a></p>
+        <nav aria-label="Site">
+          <a href="./" aria-current="page">Home</a>
+          <a href="privacy/">Privacy</a>
+          <a href="terms/">Terms</a>
+        </nav>
+      </header>
+
+      <h1>Posts you meant to come back to.</h1>
+      <p class="lead">
+        SavedIn is a Chrome extension. It keeps LinkedIn posts in this browser,
+        lets you file them under labels, and puts one reminder on your Google
+        Calendar.
+      </p>
+      <div class="actions">
+        <a class="primary" href="privacy/">Privacy policy</a>
+        <a class="quiet" href="terms/">Terms of service</a>
+      </div>
+
+      <section>
+        <h2>In this browser</h2>
+        <p>
+          The library, labels, notes, and search stay on this computer. SavedIn
+          does not run an account you sign into. Fetching saved posts reads the
+          LinkedIn page you already have open. Downloading Excel builds the
+          file here and saves it to this computer.
+        </p>
+      </section>
+
+      <section>
+        <h2>Google Calendar</h2>
+        <p>
+          Add to calendar asks you to sign in with Google once and allow
+          Calendar access. SavedIn then creates one event on the primary
+          calendar of that account, or deletes that event if you remove it.
+          The event name is a short action from the post, such as “Apply at
+          Stripe”. If the post has a future deadline, the event is on that day.
+          Otherwise it is 24 hours after you add it. Google sends its own
+          reminder. You can disconnect SavedIn from your Google Account at any
+          time.
+        </p>
+      </section>
+
+      <section>
+        <h2>Reading a deadline</h2>
+        <p>
+          To choose the event time and title, SavedIn sends the text of that
+          post to Groq. The post stays in this browser. Groq is used for that
+          read, not as a place where your library is stored.
+        </p>
+      </section>
+
+      <footer>
+        <p>
+          Questions: <a href="mailto:dwivedimav@gmail.com">dwivedimav@gmail.com</a>
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>
