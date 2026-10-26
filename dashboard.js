@@ -14,6 +14,15 @@ const statusEl = document.getElementById("status");
 let toastTimer = 0;
 let showedSyncSuggestion = false;
 
+const topbarEl = document.querySelector(".topbar");
+
+function syncTopbarState() {
+  topbarEl.classList.toggle("is-stuck", window.scrollY > 4);
+}
+
+window.addEventListener("scroll", syncTopbarState, { passive: true });
+syncTopbarState();
+
 document.getElementById("setupBtn").addEventListener("click", () => {
   chrome.runtime.sendMessage({ action: "startScrape", mode: "setup" });
 });
@@ -623,11 +632,17 @@ function postCard(post) {
 
   const body = document.createElement("p");
   body.textContent = post.text || "Text was not captured. Open the post on LinkedIn, or run Fetch all again.";
-  body.addEventListener("click", () => body.classList.toggle("expanded"));
 
   card.append(title, headline, body);
+  card.tabIndex = 0;
   card.addEventListener("click", (event) => {
-    if (event.target.closest("a, p")) return;
+    if (event.target.closest("a")) return;
+    openBook(post, card);
+  });
+  card.addEventListener("keydown", (event) => {
+    if (event.target !== card) return;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
     openBook(post, card);
   });
 
@@ -643,19 +658,22 @@ function postCard(post) {
     card.appendChild(tags);
   }
 
+  const foot = document.createElement("div");
+  foot.className = "post-foot";
+
   if (post.deadlineKind || post.deadlineAt) {
     const meta = document.createElement("div");
     meta.className = "meta";
     const line = SavedInDeadline.summary(post);
     meta.textContent = SavedInDeadline.isClosed(post) ? `Reminded · ${line}` : line;
-    card.appendChild(meta);
+    foot.appendChild(meta);
   }
 
   if (post.removed) {
     const meta = document.createElement("div");
     meta.className = "meta";
     meta.textContent = "No longer in saved posts";
-    card.appendChild(meta);
+    foot.appendChild(meta);
   }
 
   if (post.url) {
@@ -664,8 +682,10 @@ function postCard(post) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = "Open on LinkedIn";
-    card.appendChild(link);
+    foot.appendChild(link);
   }
+
+  if (foot.childElementCount) card.appendChild(foot);
 
   return card;
 }

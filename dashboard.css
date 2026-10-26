@@ -49,22 +49,30 @@ input {
 }
 
 .toolbar {
-  z-index: 4;
+  z-index: 2;
 }
 
 .topbar {
   display: flex;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px 24px;
   align-items: flex-end;
   flex-wrap: wrap;
   position: sticky;
   top: 0;
-  z-index: 2;
-  padding: 28px 40px 18px;
+  z-index: 30;
+  padding: 24px 40px 20px;
   background: var(--paper);
   color: var(--ink);
-  border-bottom: 0;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Set by dashboard.js once the page scrolls, so content slides under a
+   padded, separated header instead of colliding with the actions. */
+.topbar.is-stuck {
+  border-bottom-color: var(--line);
+  box-shadow: 0 10px 22px -18px rgba(16, 32, 51, 0.55);
 }
 
 .brand {
@@ -194,7 +202,7 @@ button.primary:hover,
   position: fixed;
   left: 50%;
   bottom: 28px;
-  z-index: 40;
+  z-index: 50;
   width: min(420px, calc(100% - 48px));
   padding: 14px 16px;
   border-radius: 14px;
@@ -387,8 +395,10 @@ button.label-open:active {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  flex: 1 1 auto;
   gap: 10px;
   width: 100%;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -401,6 +411,11 @@ button.label-open:active {
 }
 
 .label-open strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  width: 100%;
+  overflow: hidden;
   color: var(--ink);
   font-size: 22px;
   font-weight: 700;
@@ -416,6 +431,11 @@ button.label-open:active {
 }
 
 .label-open p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  width: 100%;
+  overflow: hidden;
   margin: 2px 0 0;
   color: var(--muted);
   font-size: 14px;
@@ -425,7 +445,7 @@ button.label-open:active {
 
 .label-card .label-edit {
   align-self: flex-start;
-  margin-top: 4px;
+  margin-top: auto;
 }
 
 .label-bar {
@@ -522,15 +542,57 @@ button.label-edit:active {
 }
 
 .post {
-  border-radius: 12px;
-  padding: 18px 16px;
-  border-bottom: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  box-shadow: none;
+  cursor: pointer;
   animation: rise 0.45s ease both;
-  transition: background 0.2s ease;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease,
+    transform 0.2s ease;
 }
 
 .post:hover {
-  background: #c5ddf5;
+  border-color: #a9c9e8;
+  background: #ffffff;
+  box-shadow: 0 6px 18px -12px rgba(10, 102, 194, 0.55);
+  transform: translateY(-1px);
+}
+
+.post:active {
+  box-shadow: none;
+  transform: none;
+}
+
+.post:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* Small hover affordance that signals "this card opens". */
+.post::after {
+  content: "\2192";
+  position: absolute;
+  top: 15px;
+  right: 16px;
+  color: var(--blue);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.post:hover::after,
+.post:focus-visible::after {
+  opacity: 1;
+  transform: none;
 }
 
 .post:nth-child(2) {
@@ -555,6 +617,7 @@ button.label-edit:active {
 
 .post h3 {
   margin: 0;
+  padding-right: 22px;
   font-size: 15px;
 }
 
@@ -582,11 +645,6 @@ button.label-edit:active {
   overflow: hidden;
 }
 
-.post p.expanded {
-  display: block;
-  -webkit-line-clamp: unset;
-}
-
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -609,6 +667,23 @@ button.label-edit:active {
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
+}
+
+/* Deadline/removed meta and the LinkedIn link stay locked to the card's
+   bottom edge, so the links line up across cards the way "Edit" does on
+   label cards. */
+.post-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.post-foot .meta,
+.post-foot a {
+  margin-top: 0;
 }
 
 .empty {
@@ -890,7 +965,7 @@ button.book:hover {
 .book-dialog {
   position: fixed;
   inset: 0;
-  z-index: 5;
+  z-index: 40;
 }
 
 .book-dialog-backdrop {
@@ -983,6 +1058,8 @@ button.book-close:active {
 
   button,
   .post,
+  .post::after,
+  .topbar,
   .layout-knob {
     transition: none;
   }
