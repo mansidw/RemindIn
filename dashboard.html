@@ -24,52 +24,54 @@
         <h1>SavedIn</h1>
         <p id="subtitle">Saved LinkedIn posts stored in this browser.</p>
       </div>
-      <div class="topbar-side">
-        <section id="stats" class="stats" aria-label="Library summary"></section>
-        <div class="topbar-actions">
-          <button
-            id="syncBtn"
-            type="button"
-            class="tip"
-            data-tip="Only the newest saved posts. The rest of the list is left alone, so this stays quick."
-          >
-            Sync recent
-          </button>
-          <button
-            id="setupBtn"
-            class="primary tip"
-            type="button"
-            data-tip="Walks the whole saved-posts list. It takes longer, and it is how SavedIn notices posts you unsaved on LinkedIn."
-          >
-            Fetch all saved posts
-          </button>
-        </div>
+      <div class="topbar-actions">
+        <button
+          id="syncBtn"
+          type="button"
+          class="tip"
+          data-tip="Only the newest saved posts. The rest of the list is left alone, so this stays quick."
+        >
+          Sync recent
+        </button>
+        <button
+          id="setupBtn"
+          class="primary tip"
+          type="button"
+          data-tip="Walks the whole saved-posts list. It takes longer, and it is how SavedIn notices posts you unsaved on LinkedIn."
+        >
+          Fetch all saved posts
+        </button>
       </div>
     </header>
 
+    <section id="stats" class="stats" aria-label="Library summary"></section>
     <p id="status" class="status" role="status"></p>
 
     <div class="toolbar">
-      <input id="search" type="search" placeholder="Search posts, authors, hashtags" />
-      <div class="views" role="tablist" aria-label="Group posts">
-        <button type="button" data-view="label" class="active" role="tab" aria-selected="true">
-          Labels
-        </button>
-        <button type="button" data-view="all" role="tab" aria-selected="false">All posts</button>
+      <input id="search" type="search" placeholder="Search posts, authors, hashtags" aria-label="Search posts, authors, hashtags" />
+      <div class="toolbar-row">
+        <div class="views" role="tablist" aria-label="Group posts">
+          <button type="button" data-view="label" class="active" role="tab" aria-selected="true">
+            Labels
+          </button>
+          <button type="button" data-view="all" role="tab" aria-selected="false">All posts</button>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" id="newLabelBtn">New label</button>
+          <button
+            type="button"
+            id="exportBtn"
+            class="export-btn tip"
+            data-tip="Downloads every post in this library as an Excel file. It stays on this computer."
+          >
+            Download Excel
+          </button>
+        </div>
+        <label class="removed-toggle">
+          <input id="showRemoved" type="checkbox" />
+          Show posts no longer saved
+        </label>
       </div>
-      <button type="button" id="newLabelBtn">New label</button>
-      <label class="removed-toggle">
-        <input id="showRemoved" type="checkbox" />
-        Show posts no longer saved
-      </label>
-      <button
-        type="button"
-        id="exportBtn"
-        class="export-btn tip"
-        data-tip="Downloads every post in this library as an Excel file. It stays on this computer."
-      >
-        Download Excel
-      </button>
     </div>
 
     <main id="library"></main>

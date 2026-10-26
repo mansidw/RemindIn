@@ -11,6 +11,8 @@ const state = {
 const libraryEl = document.getElementById("library");
 const statsEl = document.getElementById("stats");
 const statusEl = document.getElementById("status");
+let toastTimer = 0;
+let showedSyncSuggestion = false;
 
 document.getElementById("setupBtn").addEventListener("click", () => {
   chrome.runtime.sendMessage({ action: "startScrape", mode: "setup" });
@@ -194,11 +196,17 @@ function renderStatus() {
   }
 
   if (sync.syncSuggested) {
-    statusEl.textContent = state.sync?.lastFullSync
-      ? "Saved posts may be out of date. Run Sync recent, or scan the entire list."
-      : "Saved posts may be out of date. Run Sync recent or Fetch all saved posts.";
+    statusEl.textContent = "";
+    if (!showedSyncSuggestion) {
+      showedSyncSuggestion = true;
+      const message = state.sync?.lastFullSync
+        ? "Saved posts may be out of date. Run Sync recent, or scan the entire list."
+        : "Saved posts may be out of date. Run Sync recent or Fetch all saved posts.";
+      showToast(message);
+    }
     return;
   }
+  showedSyncSuggestion = false;
 
   if (sync.lastFullSync) {
     statusEl.textContent = `Last full fetch ${formatTime(sync.lastFullSync)}.`;
@@ -208,6 +216,20 @@ function renderStatus() {
   statusEl.textContent = state.posts.length
     ? "Posts are stored in this browser."
     : "Fetch your saved posts to fill this library.";
+}
+
+function showToast(message) {
+  let toast = document.getElementById("libraryToast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "libraryToast";
+    toast.setAttribute("role", "status");
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.classList.add("visible");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove("visible"), 5000);
 }
 
 function renderStats() {
