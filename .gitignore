@@ -86,3 +86,15 @@ config.local.json
 *.tmp
 *.swp
 *.lock
+
+# -------------------------
+# Backend proxy (never ships with the extension)
+# -------------------------
+# The Cloudflare Worker in savedin_proxy/ holds real secrets in .dev.vars.
+# Exclude the whole folder from any tester ZIP or CWS upload.
+savedin_proxy/.dev.vars
+savedin_proxy/.env
+savedin_proxy/.wrangler/
+savedin_proxy/.venv/
+savedin_proxy/.venv-workers/
+savedin_proxy/__pycache__/

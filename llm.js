@@ -79,38 +79,59 @@ const SavedInLlm = (() => {
     return "Revisit this post";
   }
 
+  let tokenSource = null;
+
+  function setTokenProvider(source) {
+    tokenSource = source;
+  }
+
+  async function googleToken() {
+    if (!tokenSource || typeof tokenSource.get !== "function")
+      throw new Error("Reload SavedIn, then try again.");
+    return tokenSource.get();
+  }
+
+  async function dropToken() {
+    if (tokenSource && typeof tokenSource.invalidate === "function") {
+      await tokenSource.invalidate();
+    }
+  }
+
+  async function askProxy(token, body) {
+    return fetch(`${SAVEDIN_PROXY_BASE}/api/parse-post`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+  }
+
   async function groq(system, user, maxTokens, temperature) {
-    const key =
-      typeof SAVEDIN_GROQ_KEY === "string" ? SAVEDIN_GROQ_KEY.trim() : "";
-    if (!key)
-      throw new Error(
-        "Add the free Groq key in groq-key.js, then reload the extension.",
-      );
     const ask = async (tokens) => {
-      const response = await fetch(
-        "https://api.groq.com/openai/v1/chat/completions",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${key}`,
-          },
-          body: JSON.stringify({
-            model: "openai/gpt-oss-120b",
-            messages: [
-              { role: "system", content: system },
-              { role: "user", content: user },
-            ],
-            temperature,
-            max_tokens: tokens,
-            reasoning_effort: "low",
-          }),
-        },
-      );
+      const body = {
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        temperature,
+        max_tokens: tokens,
+        reasoning_effort: "low",
+      };
+      let response = await askProxy(await googleToken(), body);
+      if (response.status === 401) {
+        // Google ended the token before its reported expiry: ask for a fresh
+        // one and retry once, the same way the token-bump retry below works.
+        await dropToken();
+        response = await askProxy(await googleToken(), body);
+      }
       const payload = await response.json().catch(() => null);
       if (!response.ok)
         throw new Error(
-          payload?.error?.message || "Groq could not read this post.",
+          payload?.error?.message ||
+            payload?.error ||
+            "SavedIn could not read this post.",
         );
       return payload;
     };
@@ -203,5 +224,5 @@ const SavedInLlm = (() => {
     }
   }
 
-  return { readDeadline, reminderCopy };
+  return { readDeadline, reminderCopy, setTokenProvider };
 })();

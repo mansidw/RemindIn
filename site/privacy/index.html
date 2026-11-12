@@ -25,7 +25,7 @@
       </header>
 
       <h1>Privacy policy</h1>
-      <p class="lead">Effective 19 October 2026. This page describes what SavedIn does with information on your computer and with Google.</p>
+      <p class="lead">Effective 13 November 2026. This page describes what SavedIn does with information on your computer and with Google.</p>
 
       <section>
         <h2>Who we are</h2>
@@ -72,11 +72,20 @@
         <h2>Groq</h2>
         <p>
           When you add a post to the calendar, SavedIn sends that post’s text, and the
-          author’s name, to Groq at api.groq.com. Groq reads whether the post is a job,
-          hackathon, competition, or something else, looks for a date, and suggests a short
-          event title. SavedIn does not send your Google token or your whole library to Groq.
-          Groq’s handling of that request is described in
+          author’s name, to SavedIn’s proxy Worker, a small service on Cloudflare Workers,
+          which forwards it to Groq. Groq reads whether the post is a job, hackathon,
+          competition, or something else, looks for a date, and suggests a short event
+          title. SavedIn does not send your whole library to Groq. Groq’s handling of that
+          request is described in
           <a href="https://groq.com/privacy-policy/">Groq’s privacy policy</a>.
+        </p>
+        <p>
+          The proxy Worker checks the Google access token from your Calendar sign-in before
+          it forwards any request, so a post is only sent for an account that has approved
+          SavedIn. That token goes to the Worker for the check and is not sent to Groq. The
+          Worker keeps the Groq key and the Google client secret, so neither is stored in
+          the extension. The Worker’s logs record the status of each request, not the post
+          text.
         </p>
       </section>
 

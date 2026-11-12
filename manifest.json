@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SavedIn",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Keep LinkedIn posts in this browser, file them with labels, and add a Google Calendar reminder.",
   "permissions": [
     "storage",
@@ -17,9 +17,9 @@
   },
   "host_permissions": [
     "https://www.linkedin.com/*",
-    "https://api.groq.com/*",
-    "https://www.googleapis.com/*",
-    "https://oauth2.googleapis.com/*"
+    "https://savedin-proxy.mansi-dwivedi.workers.dev/*",
+    "http://localhost:8787/*",
+    "https://www.googleapis.com/*"
   ],
   "background": {
     "service_worker": "background.js"

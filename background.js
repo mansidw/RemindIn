@@ -1,16 +1,13 @@
-function loadOptionalScript(file) {
-  try {
-    importScripts(file);
-  } catch (error) {
-    console.error("SavedIn: optional file missing", file);
-  }
-}
+importScripts("proxy.js", "deadline.js", "llm.js", "db.js");
 
-loadOptionalScript("groq-key.js");
-loadOptionalScript("google-oauth.js");
-if (typeof SAVEDIN_GROQ_KEY !== "string") self.SAVEDIN_GROQ_KEY = "";
-if (typeof SAVEDIN_GOOGLE_CLIENT_SECRET !== "string") self.SAVEDIN_GOOGLE_CLIENT_SECRET = "";
-importScripts("deadline.js", "llm.js", "db.js");
+// The Groq key and the Google client secret live in the proxy Worker, so this
+// worker never holds either. llm.js asks for a Google access token instead,
+// and the proxy checks that token before it spends any Groq quota.
+SavedInLlm.setTokenProvider({
+  get: () => calendarToken(),
+  invalidate: () => clearAccessToken(),
+});
+
 
 const DASHBOARD_URL = chrome.runtime.getURL("dashboard.html");
 const SETUP_URL = "https://www.linkedin.com/my-items/saved-posts/?SavedIn_setup=true";
@@ -581,8 +578,14 @@ function googleClientReady() {
 function calendarAuthError(message) {
   const text = String(message || "");
   const redirect = chrome.identity.getRedirectURL();
-  if (/client_secret/i.test(text)) {
-    return "Paste the Web client secret into google-oauth.js as SAVEDIN_GOOGLE_CLIENT_SECRET, then reload SavedIn.";
+  if (/SAVEDIN_GOOGLE_CLIENT_SECRET|GOOGLE_CLIENT_ID/i.test(text)) {
+    return "SavedIn's sign-in service is not set up. Whoever runs it needs to add the Google client id and secret to the proxy Worker.";
+  }
+  if (/failed to fetch|networkerror|load failed/i.test(text)) {
+    return "SavedIn could not reach its sign-in service. Check your connection and try again.";
+  }
+  if (/invalid_grant/i.test(text)) {
+    return "Google sign-in has expired. Click Add to calendar again and allow Calendar access.";
   }
   if (/redirect_uri|custom uri scheme|invalid_request/i.test(text)) {
     return `Google rejected the old custom-scheme sign-in. Create an OAuth client of type Web application, add this exact Authorized redirect URI: ${redirect} Then replace oauth2.client_id in manifest.json with that client ID and reload SavedIn.`;
@@ -646,17 +649,22 @@ async function refreshAccessToken(refreshToken) {
 }
 
 async function requestGoogleToken(fields) {
-  const secret = typeof SAVEDIN_GOOGLE_CLIENT_SECRET === "string" ? SAVEDIN_GOOGLE_CLIENT_SECRET.trim() : "";
-  const body = new URLSearchParams(fields);
-  if (secret) body.set("client_secret", secret);
-  const response = await fetch("https://oauth2.googleapis.com/token", {
+  const response = await fetch(`${SAVEDIN_PROXY_BASE}/auth/google`, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(fields),
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(payload?.error_description || payload?.error || "Google did not return a token.");
+    const code = String(payload?.error || "");
+    const detail = String(payload?.error_description || "");
+    // Google sends {"error":"invalid_grant","error_description":"Bad Request"};
+    // the code is the useful half, so keep both unless the detail is generic.
+    const described =
+      detail && detail !== "Bad Request" && detail !== code
+        ? `${code}: ${detail}`
+        : code;
+    throw new Error(described || "Google did not return a token.");
   }
   return payload;
 }

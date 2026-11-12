@@ -5,26 +5,19 @@ Thanks for helping test SavedIn. This guide covers loading the unpacked extensio
 ## Before you share or install it
 
 - Use a current copy of the project and **select the project root folder** (the one containing `manifest.json`) when loading the extension.
-- Each tester needs their own free Groq API key for deadline reading and reminder text. Create a local `groq-key.js` in the project root with:
-
-  ```js
-  const SAVEDIN_GROQ_KEY = "YOUR_OWN_GROQ_API_KEY";
-  ```
-
-  Get a key from [Groq Console](https://console.groq.com/keys). Keep it private; do not commit it or send it to anyone.
-
-- If you are distributing a ZIP from your working copy, exclude your own `groq-key.js` and `google-oauth.js` first. Both files are ignored by Git, but a manually created ZIP can still include them. `google-oauth.js` holds the Google client secret.
-- LinkedIn post text used for deadline detection is sent to Groq. Please test with posts you are comfortable sending to that service.
-- Add to calendar also needs a Google OAuth client. In Google Cloud Console, enable the Google Calendar API, set the consent screen to **External**, and add your Gmail address as a test user. An Internal consent screen blocks personal Gmail with `org_internal`. Create an OAuth client of type **Web application**. Add one Authorized redirect URI: `https://<extension-id>.chromiumapp.org/`, where `<extension-id>` is the ID shown on `chrome://extensions` or `brave://extensions`. Keep the final slash. Put that client ID in `oauth2.client_id` in `manifest.json`. Put the client secret in root-level `google-oauth.js` as `SAVEDIN_GOOGLE_CLIENT_SECRET`, then reload the extension. The first **Add to calendar** click asks you to sign in with Google and allow Calendar access. Later clicks reuse that sign-in. A Chrome Extension client is not enough: Google rejects its custom redirect scheme.
+- Deadline reading and reminder text come from the SavedIn proxy Worker, so you do not paste any API key. The checked-in `proxy.js` points at the maintainer's Worker. If you are running your own copy, deploy `savedin_proxy/` and put your Worker URL in `proxy.js`.
+- Deadline reading needs a Google sign-in. The Worker checks the Google token before it sends the post to Groq, so testers must click **Add to calendar** once and approve Calendar access before the deadline button will work.
+- Never put a Groq key or a Google client secret in this folder. They belong on the Worker as secrets: `npx wrangler secret put SAVEDIN_GROQ_KEY` and `npx wrangler secret put SAVEDIN_GOOGLE_CLIENT_SECRET`, run inside `savedin_proxy/`.
+- LinkedIn post text used for deadline detection is sent to the proxy Worker on Cloudflare and forwarded to Groq. Please test with posts you are comfortable sending to those services.
+- Add to calendar also needs a Google OAuth client. In Google Cloud Console, enable the Google Calendar API, set the consent screen to **External**, and add your Gmail address as a test user. An Internal consent screen blocks personal Gmail with `org_internal`. Create an OAuth client of type **Web application**. Add one Authorized redirect URI: `https://<extension-id>.chromiumapp.org/`, where `<extension-id>` is the ID shown on `chrome://extensions` or `brave://extensions`. Keep the final slash. Put that client ID in `oauth2.client_id` in `manifest.json`, and put the matching client secret on the Worker with `npx wrangler secret put SAVEDIN_GOOGLE_CLIENT_SECRET`. The first **Add to calendar** click asks you to sign in with Google and allow Calendar access. Later clicks reuse that sign-in. A Chrome Extension client is not enough: Google rejects its custom redirect scheme.
 
 ## Install the unpacked extension
 
 1. Unzip the tester package to a folder on your computer.
-2. Add your own `groq-key.js` as described above.
-3. In Chrome, open `chrome://extensions/`. In Brave, open `brave://extensions/`.
-4. Turn on **Developer mode**, choose **Load unpacked**, and select the extracted project root folder.
-5. Sign in to LinkedIn in the same browser. Refresh any LinkedIn tabs that were already open before loading or reloading SavedIn.
-6. Pin SavedIn from the browser’s Extensions menu if you want quick access. Click its toolbar icon to open the library.
+2. In Chrome, open `chrome://extensions/`. In Brave, open `brave://extensions/`.
+3. Turn on **Developer mode**, choose **Load unpacked**, and select the extracted project root folder.
+4. Sign in to LinkedIn in the same browser. Refresh any LinkedIn tabs that were already open before loading or reloading SavedIn.
+5. Pin SavedIn from the browser’s Extensions menu if you want quick access. Click its toolbar icon to open the library.
 
 Posts, labels, and reminder status are stored in that browser profile, not in a shared SavedIn account. Removing the extension or clearing browser data may remove the test library.
 
@@ -73,7 +66,7 @@ Posts, labels, and reminder status are stored in that browser profile, not in a 
 ## Troubleshooting
 
 - **SavedIn UI is missing on LinkedIn:** Reload the extension from the extensions page, then refresh the LinkedIn tab.
-- **“Add the free Groq key…” / Groq errors:** Confirm your own key is in root-level `groq-key.js`, then reload SavedIn and refresh LinkedIn. Check that the key is active and that the network can reach Groq.
+- **“SavedIn could not read this post” / deadline errors:** The proxy Worker needs a valid Google sign-in. Click **Add to calendar**, approve Calendar access, then try again. If it still fails, open `chrome://extensions` → SavedIn → **service worker** and look for a 401 or 500 from `savedin-proxy`. Testers running their own Worker should check that `SAVEDIN_GROQ_KEY`, `GOOGLE_CLIENT_ID`, and `SAVEDIN_GOOGLE_CLIENT_SECRET` are set with `npx wrangler secret list`.
 - **Fetch seems stuck or captures nothing:** Stay signed in, keep the saved-posts tab open, and try again. LinkedIn’s markup and network conditions can affect results.
 - **Google sign-in shows invalid_request or “Custom URI scheme”:** The client must be a **Web application** client, and its Authorized redirect URI must be exactly `https://<extension-id>.chromiumapp.org/`. Put that client ID in `manifest.json`, reload SavedIn, and refresh LinkedIn. Your Gmail address must also be a test user on the consent screen.
 - **The event is missing:** Open the Google Calendar for the account you approved, and check the day of the deadline or 24 hours ahead. If you cancelled the Google prompt, click **Add to calendar** again.

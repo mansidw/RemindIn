@@ -27,8 +27,8 @@ For unpacked-extension setup and a feature-by-feature test checklist, see [TESTI
 2. Open Chrome or Brave and go to `chrome://extensions/`.
 3. Turn on **Developer mode**.
 4. Click **Load unpacked** and select this folder.
-5. Put a free Groq key in `groq-key.js` as `SAVEDIN_GROQ_KEY`. Get one from [Groq’s console](https://console.groq.com/keys). That file stays on this machine. People using a finished extension do not paste a key.
-6. Connect Google Calendar once. In [Google Cloud Console](https://console.cloud.google.com/), create a project, enable the Google Calendar API, and configure the OAuth consent screen. Add the Gmail account you will test with as a test user. Create an OAuth client of type **Web application**. Under Authorized redirect URIs, add `https://<extension-id>.chromiumapp.org/` using the ID shown for SavedIn on `chrome://extensions/`, including the final slash. Paste that client ID into `oauth2.client_id` in `manifest.json`. Paste the client secret into `google-oauth.js` as `SAVEDIN_GOOGLE_CLIENT_SECRET`. A Chrome Extension client uses a custom redirect scheme that Google now rejects.
+5. Point the extension at the proxy Worker in `savedin_proxy/`. The Groq key and the Google client secret live there, not in this folder. Deploy it once as described in [savedin_proxy/README.md](savedin_proxy/README.md), then set `SAVEDIN_PROXY_BASE` in `proxy.js` to the Worker URL. The checked-in value is the maintainer’s Worker; use your own if you run your own copy. Reading a deadline needs a Google sign-in, because the Worker only spends Groq quota for a user whose token it has checked.
+6. Connect Google Calendar once. In [Google Cloud Console](https://console.cloud.google.com/), create a project, enable the Google Calendar API, and configure the OAuth consent screen. Add the Gmail account you will test with as a test user. Create an OAuth client of type **Web application**. Under Authorized redirect URIs, add `https://<extension-id>.chromiumapp.org/` using the ID shown for SavedIn on `chrome://extensions/`, including the final slash. Paste that client ID into `oauth2.client_id` in `manifest.json`. Set the client secret on the Worker instead of in this folder: `npx wrangler secret put SAVEDIN_GOOGLE_CLIENT_SECRET`, run inside `savedin_proxy/`. The extension never sees the secret. A Chrome Extension client uses a custom redirect scheme that Google now rejects.
 7. Reload the extension, then refresh any LinkedIn tab that was already open. An already-open LinkedIn tab keeps the previous copy of SavedIn until you refresh it.
 
 ### Bring in posts you already saved on LinkedIn
@@ -87,14 +87,16 @@ Scroll away and the button can say **Add to calendar** again. The stored post is
 - `background.js` — Stores posts, opens the library, signs in to Google, and creates or removes the Calendar event.
 - `db.js` — IndexedDB store used by the service worker and the library page.
 - `deadline.js` — How a deadline is described in the library and the panel.
-- `llm.js` — Asks Groq to read the deadline from the post.
-- `groq-key.js` — The Groq key for this copy of the extension. It is not committed.
-- `google-oauth.js` — The Google Web client secret for this copy of the extension. It is not committed.
+- `llm.js` — Asks the proxy Worker to read the deadline from the post, sending the Google token from the Calendar sign-in.
+- `proxy.js` — The proxy Worker URL. The Groq key and the Google client secret are not in this folder.
+- `savedin_proxy/` — The Cloudflare Python Worker the extension calls. It verifies the Google token, adds the client secret to the token exchange, and pins the Groq model.
 - `images/savedin_icon.png` — Toolbar and notification icon.
 
 ## Notes
 
 - You must be logged in to LinkedIn to fetch saved posts or use the feed button.
+- Reading a deadline needs a Google sign-in, because the proxy Worker checks the token before it sends anything to Groq. Filing posts under labels and fetching your saved posts work without signing in to Google.
+- The post text goes to the proxy Worker on Cloudflare, which forwards it to Groq. Your Google token goes to the Worker to be checked, never to Groq, and your library stays in this browser.
 - Posts and labels are stored only in this browser.
 - A full fetch stops after several scrolls in a row add nothing new, or after a fixed number of scrolls. It does not receive a complete count from LinkedIn.
 - The first fetch can take several minutes. Sync recent is shorter and only covers the top of the list.
