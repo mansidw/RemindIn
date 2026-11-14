@@ -485,8 +485,7 @@ function fillBookDeadline(post) {
 
 function bookDeadlinePayload(post) {
   if (SavedInDeadline.isClosed(post)) return undefined;
-  if (clearBookDeadline) return null;
-  return undefined;
+  return clearBookDeadline ? null : undefined;
 }
 
 async function saveBookFiling(event) {
@@ -496,7 +495,6 @@ async function saveBookFiling(event) {
   const choice = document.getElementById("bookShelfSelect").value;
   const note = document.getElementById("bookNoteInput").value.trim();
   const deadline = bookDeadlinePayload(post);
-  if (deadline === false) return;
   const submit = event.target.querySelector("button[type='submit']");
   submit.disabled = true;
   try {

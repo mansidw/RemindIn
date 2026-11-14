@@ -4,7 +4,7 @@ SavedIn is a Chrome extension that keeps your LinkedIn posts in this browser, le
 
 LinkedIn’s own Save and SavedIn’s library are separate. A post can sit in SavedIn even when you never click Save on LinkedIn.
 
-For unpacked-extension setup and a feature-by-feature test checklist, see [TESTING.md](TESTING.md).
+To run it while developing, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select this folder.
 
 ## Features
 
@@ -90,7 +90,7 @@ Scroll away and the button can say **Add to calendar** again. The stored post is
 - `llm.js` — Asks the proxy Worker to read the deadline from the post, sending the Google token from the Calendar sign-in.
 - `proxy.js` — The proxy Worker URL. The Groq key and the Google client secret are not in this folder.
 - `savedin_proxy/` — The Cloudflare Python Worker the extension calls. It verifies the Google token, adds the client secret to the token exchange, and pins the Groq model.
-- `images/savedin_icon.png` — Toolbar and notification icon.
+- `images/icon16.png`, `images/icon48.png`, `images/icon128.png` — Toolbar and notification icons.
 
 ## Notes
 

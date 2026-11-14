@@ -13,8 +13,6 @@ const DASHBOARD_URL = chrome.runtime.getURL("dashboard.html");
 const SETUP_URL = "https://www.linkedin.com/my-items/saved-posts/?SavedIn_setup=true";
 const SYNC_URL = "https://www.linkedin.com/my-items/saved-posts/?SavedIn_sync=true";
 
-console.log("SavedIn: background service worker loaded");
-
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create("syncReminder", { periodInMinutes: 60 });
   migrateLegacyUrns().catch((error) => {
@@ -365,49 +363,6 @@ async function remindNextDeadline() {
   }
 }
 
-async function syncDeadline(post, { addToCalendar = false } = {}) {
-  await chrome.alarms.clear(deadlineAlarmName(post.urn));
-  if (SavedInDeadline.isClosed(post)) {
-    return { ok: true, closed: true, remindAt: post.remindAt || null };
-  }
-
-  if (!post.remindAt || !post.deadlineAt) {
-    if (post.calendarEventId) await deleteCalendarEvent(post);
-    const cleared = await SavedInDB.patchPost(post.urn, {
-      deadlineAt: null,
-      remindAt: null,
-      reminderSentAt: null,
-      calendarEventId: "",
-      calendarEventUrl: "",
-    });
-    return { ok: true, cleared: true, remindAt: null, post: cleared };
-  }
-
-  let calendarError = "";
-  if (addToCalendar) {
-    const created = await upsertCalendarEvent(post);
-    if (created.ok) {
-      await SavedInDB.patchPost(post.urn, {
-        calendarEventId: created.id,
-        calendarEventUrl: created.url,
-      });
-      return { ok: true, remindAt: post.remindAt, calendar: true, url: created.url };
-    }
-    calendarError = created.error || "Google Calendar was not connected.";
-  }
-  if (post.calendarEventId) {
-    await deleteCalendarEvent(post);
-    await SavedInDB.patchPost(post.urn, { calendarEventId: "", calendarEventUrl: "" });
-  }
-
-  if (post.remindAt > Date.now()) {
-    await chrome.alarms.create(deadlineAlarmName(post.urn), { when: post.remindAt });
-  } else {
-    await deliverReminder(post.urn);
-  }
-  return { ok: true, remindAt: post.remindAt, calendar: false, calendarError };
-}
-
 async function reminderText(post) {
   if (!post.deadlineAt) {
     try {
@@ -435,7 +390,7 @@ async function deliverReminder(urn) {
   const copy = await reminderText(post);
   await chrome.notifications.create(notificationIdFor(urn), {
     type: "basic",
-    iconUrl: chrome.runtime.getURL("images/savedin_icon.png"),
+    iconUrl: chrome.runtime.getURL("images/icon128.png"),
     title: copy.title,
     message: copy.message,
   });

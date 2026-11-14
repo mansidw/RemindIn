@@ -31,7 +31,8 @@ release/
 *.tgz
 *.zip
 *.crx
-*.pem                # private key used to pack chrome extensions
+# private key used to pack chrome extensions
+*.pem
 
 # -------------------------
 # Python (if used)

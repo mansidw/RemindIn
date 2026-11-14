@@ -169,21 +169,6 @@
   margin-top: 10px;
 }
 
-.savedin-deadline-when,
-.savedin-check {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 8px 0;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.savedin-check {
-  flex-direction: row;
-  align-items: center;
-}
-
 .savedin-deadline-error,
 .savedin-deadline-note {
   min-height: 0;

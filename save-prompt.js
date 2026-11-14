@@ -444,7 +444,6 @@ async function openShelfPrompt(post) {
         button.className = shelf.id === draft.shelfId ? "is-selected" : "";
         button.textContent = shelf.name;
         button.addEventListener("click", () => {
-          if (!readDeadline()) return;
           draft.shelfId = shelf.id;
           draft.newShelf = null;
           renderNote();
@@ -461,7 +460,6 @@ async function openShelfPrompt(post) {
     create.className = "savedin-text-btn";
     create.textContent = "Create a new label";
     create.addEventListener("click", () => {
-      if (!readDeadline()) return;
       renderCreate();
     });
     panel.appendChild(create);
@@ -542,10 +540,6 @@ async function openShelfPrompt(post) {
     return wrap;
   }
 
-  function readDeadline() {
-    return true;
-  }
-
   function renderCreate() {
     root.replaceChildren();
     const panel = panelShell(close);
@@ -569,7 +563,6 @@ async function openShelfPrompt(post) {
         name.input.focus();
         return;
       }
-      if (!readDeadline()) return;
       draft.newShelf = {
         name: shelfName,
         description: details.input.value.trim(),
@@ -670,24 +663,6 @@ function savedToast(result) {
   return `Saved to ${name}.`;
 }
 
-function radioChoice(name, value, text, checked) {
-  const label = document.createElement("label");
-  const input = document.createElement("input");
-  input.type = "radio";
-  input.name = name;
-  input.value = value;
-  input.checked = checked;
-  label.append(input, document.createTextNode(` ${text}`));
-  return label;
-}
-
-function fieldLabel(text, control) {
-  const label = document.createElement("label");
-  label.className = "savedin-field";
-  label.append(el("span", text), control);
-  return label;
-}
-
 function panelShell(onClose) {
   const panel = document.createElement("section");
   panel.className = "savedin-shelf-panel";
@@ -773,17 +748,6 @@ function feedPostForMenu(menu) {
   if (!card || card === document.body || isShareComposer(card)) return null;
   if (card.matches?.("main, [role='main']")) return null;
   return card;
-}
-
-function postAroundMenu(menu) {
-  let current = menu.parentElement;
-  while (current && current !== document.body) {
-    const text = (current.innerText || "").replace(/\s+/g, " ").trim();
-    const menus = current.querySelectorAll(POST_MENU).length;
-    if (text.length > 80 && text.length < 8000 && menus > 0 && menus <= 3) return current;
-    current = current.parentElement;
-  }
-  return null;
 }
 
 function watchFeedCalendar() {

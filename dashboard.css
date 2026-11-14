@@ -42,7 +42,6 @@ input {
 .status,
 .stats,
 .toolbar,
-.shelf-view-bar,
 #library {
   position: relative;
   z-index: 1;
@@ -491,30 +490,10 @@ button.label-edit:active {
   margin-top: 8px;
 }
 
-.book-deadline-when,
-.book-deadline-check {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
-  font-size: 13px;
-}
-
-.book-deadline-check {
-  flex-direction: row;
-  align-items: center;
-}
-
-.book-deadline-hint,
-.book-deadline-error,
 #bookReminded {
   margin: 8px 0 0;
   font-size: 13px;
   color: var(--muted);
-}
-
-.book-deadline-error {
-  color: #b42318;
 }
 
 #bookClearDeadline,
@@ -696,16 +675,6 @@ button.label-edit:active {
   line-height: 1.45;
 }
 
-@keyframes drift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(24px, 18px, 0) scale(1.08);
-  }
-}
-
 @keyframes rise {
   from {
     opacity: 0;
@@ -715,114 +684,6 @@ button.label-edit:active {
     opacity: 1;
     transform: none;
   }
-}
-
-.layout-switch {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.layout-side {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  line-height: 1.2;
-  color: var(--muted);
-}
-
-.layout-side.is-current {
-  color: var(--ink);
-}
-
-.layout-side small {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-#layoutPostsLabel {
-  text-align: right;
-}
-
-button.layout-toggle,
-button.layout-toggle:hover,
-button.layout-toggle:active {
-  position: relative;
-  width: 44px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: #d6e8f7;
-  box-shadow: none;
-  transform: none;
-}
-
-button.layout-toggle[aria-checked="true"] {
-  background: var(--blue);
-  box-shadow: none;
-}
-
-.layout-knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: none;
-  transition: transform 0.2s ease;
-}
-
-button.layout-toggle[aria-checked="true"] .layout-knob {
-  transform: translateX(18px);
-}
-
-.shelf-view-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: -4px 28px 0;
-  padding: 0 4px;
-}
-
-.shelf-view-bar[hidden] {
-  display: none;
-}
-
-.new-shelf-btn {
-  display: inline-flex;
-}
-
-.shelf-unit {
-  margin-top: 28px;
-}
-
-.shelf-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-button.shelf-edit,
-button.shelf-edit:hover,
-button.shelf-edit:active {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: transparent;
-  transform: none;
-  box-shadow: none;
-  font-size: 13px;
-}
-
-.shelf-unit.is-side .shelf-ledge {
-  background: var(--blue);
 }
 
 .book-filing {
@@ -893,71 +754,6 @@ button.danger-text:active {
   font-size: 13px;
 }
 
-.shelf-plate h2 {
-  margin: 0;
-  font-size: 18px;
-}
-
-.shelf-plate p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.shelf-books {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  min-height: 168px;
-  padding: 12px 18px 0;
-  overflow-x: auto;
-}
-
-.shelf-empty {
-  margin: 0 0 12px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-button.book {
-  flex: 0 0 42px;
-  width: 42px;
-  padding: 12px 4px 8px;
-  border: 0;
-  border-radius: 4px 7px 2px 2px;
-  background: var(--spine, #0a66c2);
-  color: #ffffff;
-  box-shadow: none;
-  cursor: pointer;
-  transform-origin: bottom center;
-}
-
-button.book span {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  height: 100%;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-button.book:hover {
-  transform: translateY(-12px) rotate(-1.5deg);
-}
-
-.shelf-ledge {
-  height: 16px;
-  margin-top: -2px;
-  border-radius: 4px;
-  background: var(--blue);
-  box-shadow: none;
-}
-
 .book-dialog[hidden] {
   display: none;
 }
@@ -1015,15 +811,6 @@ button.book:hover {
   line-height: 1;
 }
 
-.book-open blockquote {
-  margin: 14px 0;
-  padding: 10px 12px;
-  border-left: 3px solid var(--blue);
-  background: #eef6fc;
-  color: var(--ink);
-  font-size: 14px;
-}
-
 .book-open #bookBody {
   white-space: pre-wrap;
   line-height: 1.5;
@@ -1059,8 +846,7 @@ button.book-close:active {
   button,
   .post,
   .post::after,
-  .topbar,
-  .layout-knob {
+  .topbar {
     transition: none;
   }
 }
