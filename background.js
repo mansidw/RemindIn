@@ -12,6 +12,9 @@ SavedInLlm.setTokenProvider({
 const DASHBOARD_URL = chrome.runtime.getURL("dashboard.html");
 const SETUP_URL = "https://www.linkedin.com/my-items/saved-posts/?SavedIn_setup=true";
 const SYNC_URL = "https://www.linkedin.com/my-items/saved-posts/?SavedIn_sync=true";
+// The Calendar reminder email shows the event description, so the first line
+// says where the event came from. Keep it plain ASCII: it is sent to Google.
+const EVENT_ORIGIN = "Added by SavedIn, the Chrome extension that turns a saved LinkedIn post into this calendar reminder.";
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create("syncReminder", { periodInMinutes: 60 });
@@ -506,7 +509,12 @@ function calendarEventBody(post) {
       : "";
   return {
     summary: calendarTitle(post),
-    description: [post.url, whenLine, (post.text || "").replace(/\s+/g, " ").trim().slice(0, 500)]
+    description: [
+      EVENT_ORIGIN,
+      post.url,
+      whenLine,
+      (post.text || "").replace(/\s+/g, " ").trim().slice(0, 500),
+    ]
       .filter(Boolean)
       .join("\n\n"),
     start: { dateTime: new Date(start).toISOString() },
