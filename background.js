@@ -308,15 +308,33 @@ async function handleMessage(request) {
 }
 
 async function openDashboard() {
-  const tabs = await chrome.tabs.query({ url: DASHBOARD_URL });
-  if (tabs.length && tabs[0].id != null) {
-    await chrome.tabs.update(tabs[0].id, { active: true });
-    if (tabs[0].windowId != null) {
-      await chrome.windows.update(tabs[0].windowId, { focused: true });
+  const open = await openDashboardTab();
+  if (open) {
+    await chrome.tabs.update(open.tabId, { active: true });
+    if (open.windowId != null && open.windowId >= 0) {
+      await chrome.windows.update(open.windowId, { focused: true });
     }
     return;
   }
   await chrome.tabs.create({ url: DASHBOARD_URL });
+}
+
+// chrome.runtime.getContexts (Chrome 116+) reports where this extension's own
+// pages live, so the toolbar icon can focus a library tab that is already open
+// without asking for the "tabs" permission and the "read your browsing history"
+// warning that comes with it. Older Chrome opens a fresh tab per click instead.
+async function openDashboardTab() {
+  if (!chrome.runtime.getContexts) return null;
+  try {
+    const contexts = await chrome.runtime.getContexts({
+      contextTypes: ["TAB"],
+      documentUrls: [DASHBOARD_URL],
+    });
+    return contexts.find((context) => context.tabId >= 0) || null;
+  } catch (error) {
+    console.error("SavedIn: could not look for an open library tab", error);
+    return null;
+  }
 }
 
 async function openLinkedIn(mode) {

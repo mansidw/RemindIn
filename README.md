@@ -86,7 +86,7 @@ Chrome wakes SavedIn at the reminder time with an alarm. If Chrome was closed at
 
 ## How it is built
 
-- `manifest.json` — Extension configuration. The toolbar icon opens the library.
+- `manifest.json` — Extension configuration. The toolbar icon opens the library. No `tabs` permission: clicking the icon finds an open library tab with `chrome.runtime.getContexts` (Chrome 116+), and an older Chrome just gets a new tab.
 - `dashboard.html`, `dashboard.js`, `dashboard.css` — Library, labels, post cards, and the Excel download.
 - `excel.js` — Builds the `.xlsx` file in the browser.
 - `content.js` — Scrolls the saved-posts page and reads each card.
