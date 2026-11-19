@@ -70,6 +70,10 @@ Scroll away and the button can say **Add to calendar** again. The stored post is
 3. Google reminds you 10 minutes before the event, by popup and by email.
 4. Open the event to get the LinkedIn link.
 
+### Disconnect Google Calendar
+
+The library page ends with a line that says whether Google Calendar is connected. **Disconnect** on that line asks for a second click, then revokes SavedIn’s access at Google and forgets the tokens in this browser, so the next **Add to calendar** asks you to sign in again. Events already on your calendar stay there, and Google keeps sending their reminders. If the revoke request cannot reach Google, the tokens are still deleted here, and the message points at Google Account permissions so the grant can be removed by hand.
+
 ### If you do not connect Google Calendar
 
 Declining the Google sign-in does not lose the reminder. SavedIn keeps the reminder time in the library and this browser shows the reminder itself, as a Chrome notification. Clicking the notification opens the post.

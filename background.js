@@ -269,6 +269,10 @@ async function handleMessage(request) {
       notifyLibraryUpdated();
       return { ok: true };
     }
+    case "calendarStatus":
+      return calendarStatus();
+    case "disconnectCalendar":
+      return disconnectCalendar();
     case "readDeadline":
       return SavedInLlm.readDeadline(request.text || "", request.authorName || "");
     case "remindNextDeadline":
@@ -633,6 +637,37 @@ async function clearAccessToken() {
   if (!memoryAuth) return;
   memoryAuth = { ...memoryAuth, accessToken: "", expiresAt: 0 };
   await chrome.storage.local.set({ [AUTH_STORAGE_KEY]: memoryAuth });
+}
+
+async function calendarStatus() {
+  await whenAuthReady();
+  return { ok: true, connected: Boolean(memoryAuth?.refreshToken || tokenFresh(memoryAuth)) };
+}
+
+// Disconnect from the library page. The tokens are deleted here first, so a
+// failed revoke never leaves SavedIn holding credentials. Revoking at Google is
+// best effort because the requester may be offline; the caller reports which
+// half happened, and existing calendar events are left alone.
+async function disconnectCalendar() {
+  await whenAuthReady();
+  const token = memoryAuth?.refreshToken || memoryAuth?.accessToken || "";
+  memoryAuth = null;
+  await chrome.storage.local.remove(AUTH_STORAGE_KEY);
+
+  let revoked = false;
+  if (token) {
+    try {
+      const response = await fetch(
+        `https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`,
+        { method: "POST" }
+      );
+      revoked = response.ok;
+    } catch (error) {
+      console.error("SavedIn: could not reach Google to revoke the Calendar token", error);
+    }
+  }
+  notifyLibraryUpdated();
+  return { ok: true, revoked };
 }
 
 async function exchangeAuthCode(code, verifier, redirectUri) {

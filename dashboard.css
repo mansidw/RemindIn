@@ -197,6 +197,39 @@ button.primary:hover,
   background: #fdecea;
 }
 
+.account {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 40px 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  position: relative;
+  z-index: 1;
+}
+
+.account[hidden] {
+  display: none;
+}
+
+.account-state {
+  margin: 0;
+  max-width: 720px;
+}
+
+.account-state strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.account button {
+  flex: none;
+}
+
 #libraryToast {
   position: fixed;
   left: 50%;

@@ -12,6 +12,7 @@ const libraryEl = document.getElementById("library");
 const statsEl = document.getElementById("stats");
 const statusEl = document.getElementById("status");
 let toastTimer = 0;
+let disconnectTimer = 0;
 let showedSyncSuggestion = false;
 
 const topbarEl = document.querySelector(".topbar");
@@ -43,6 +44,7 @@ document.getElementById("showRemoved").addEventListener("change", (event) => {
 
 document.getElementById("newLabelBtn").addEventListener("click", () => openShelfEditor(null));
 document.getElementById("exportBtn").addEventListener("click", downloadExcel);
+document.getElementById("disconnectBtn").addEventListener("click", disconnectCalendar);
 document.getElementById("shelfDialogClose").addEventListener("click", closeShelfEditor);
 document.getElementById("shelfDialogBackdrop").addEventListener("click", closeShelfEditor);
 document.getElementById("shelfForm").addEventListener("submit", saveShelfEditor);
@@ -85,17 +87,74 @@ document.addEventListener("keydown", (event) => {
 
 if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
   chrome.runtime.onMessage.addListener((request) => {
-    if (request.action === "libraryUpdated") refresh();
+    if (request.action === "libraryUpdated") {
+      refresh();
+      refreshAccount();
+    }
   });
 }
 
 refresh();
+refreshAccount();
 
 async function refresh() {
   state.posts = await SavedInDB.getAllPosts({ includeRemoved: state.showRemoved });
   state.shelves = await SavedInDB.getShelves();
   state.sync = await SavedInDB.getSyncState();
   render();
+}
+
+// The disconnect line only appears when the extension holds a Google sign-in,
+// so it shows up only after someone has used Add to calendar.
+async function refreshAccount() {
+  const panel = document.getElementById("account");
+  try {
+    const response = await chrome.runtime.sendMessage({ action: "calendarStatus" });
+    panel.hidden = !response?.connected;
+  } catch (error) {
+    panel.hidden = true;
+  }
+}
+
+async function disconnectCalendar() {
+  const button = document.getElementById("disconnectBtn");
+  // Two clicks on the same control, so a stray click does not revoke access.
+  if (button.dataset.armed !== "yes") {
+    button.dataset.armed = "yes";
+    button.textContent = "Click again to disconnect";
+    clearTimeout(disconnectTimer);
+    disconnectTimer = setTimeout(resetDisconnectButton, 6000);
+    return;
+  }
+
+  clearTimeout(disconnectTimer);
+  button.disabled = true;
+  button.textContent = "Disconnecting…";
+  let response = null;
+  try {
+    response = await chrome.runtime.sendMessage({ action: "disconnectCalendar" });
+  } catch (error) {
+    response = { ok: false, error: "SavedIn could not be reached. Try again." };
+  }
+  button.disabled = false;
+  resetDisconnectButton();
+  document.getElementById("account").hidden = true;
+
+  statusEl.classList.remove("error");
+  if (!response?.ok) {
+    statusEl.textContent = response?.error || "Could not disconnect Google Calendar.";
+    statusEl.classList.add("error");
+    return;
+  }
+  statusEl.textContent = response.revoked
+    ? "Google Calendar disconnected. SavedIn will remind you in this browser instead."
+    : "Google Calendar disconnected here. Your Google Account may still list SavedIn: remove it at myaccount.google.com/permissions.";
+}
+
+function resetDisconnectButton() {
+  const button = document.getElementById("disconnectBtn");
+  button.dataset.armed = "";
+  button.textContent = "Disconnect";
 }
 
 async function downloadExcel() {

@@ -43,7 +43,7 @@
           <li>LinkedIn posts you fetch or add, including author, headline, text, hashtags, and the link.</li>
           <li>Labels and the note you write about a post.</li>
           <li>A deadline, a reminder time, and, when a post is on Google Calendar, the id of that event.</li>
-          <li>The Google sign-in token used to create or delete that calendar event. It stays in this browser.</li>
+          <li>The Google tokens used to create or delete that calendar event. They are kept in this browser. Because SavedIn’s client secret lives on its sign-in proxy rather than on your computer, the one-time code and those tokens pass through that proxy on Cloudflare, which relays them and does not store them.</li>
         </ul>
         <p>
           A reminder that this browser shows is a Chrome notification built from that local copy.
@@ -68,7 +68,9 @@
           SavedIn does not sell Google user data, does not use it for advertising, and does
           not transfer it to others except as needed to talk to Google’s Calendar API for
           that event. The event title, time, description, and the LinkedIn link are sent to
-          Google so the event can be saved. You can remove SavedIn’s access at
+          Google so the event can be saved. <strong>Disconnect</strong>, at the bottom of the
+          library page, revokes that access and deletes the tokens from this browser. You can
+          also remove SavedIn’s access at
           <a href="https://myaccount.google.com/permissions">Google Account permissions</a>.
         </p>
         <p>
