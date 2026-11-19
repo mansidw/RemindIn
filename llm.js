@@ -158,52 +158,6 @@ const SavedInLlm = (() => {
     );
   }
 
-  function clip(value, max) {
-    const text = String(value || "")
-      .replace(/\s+/g, " ")
-      .trim();
-    return text.length > max ? `${text.slice(0, max - 1).trim()}…` : text;
-  }
-
-  async function reminderCopy(post) {
-    const kind = post?.deadlineKind || "other";
-    const note = post?.shelfNote || "";
-    const headline = post?.headline || "";
-    const text = (post?.text || "").slice(0, 2500);
-    const raw = await groq(
-      "Reply with one JSON object only. No markdown. Put the finished JSON in the reply, not in private reasoning. The title and message must both name the company, competition, or hackathon. If a job role appears, name the role too.",
-      [
-        "Write a short phone notification for a post this person saved.",
-        "Use the company, competition, or hackathon named in the Headline or Post. The person who posted is not the company.",
-        "If one company or event is named, use that one.",
-        'If several are named, put the first three in the title and the message. When more than three are named, end that list with "and more". When three or fewer are named, include every one.',
-        "If this is a job, the title must look like: SDE 2 at Amazon, Google, Microsoft and more.",
-        "The message must repeat those same names and the role. Opening the post can be the last few words, not the whole message.",
-        'JSON shape: {"title":"...","message":"..."}',
-        "title is under 64 characters. message is under 160 characters. Keep the company list short enough to fit.",
-        `Label: ${kind}`,
-        post?.authorName
-          ? `Person who posted, not the company: ${post.authorName}`
-          : "",
-        headline ? `Headline: ${headline}` : "",
-        note ? `Why they saved it: ${note}` : "",
-        "Post:",
-        text || "(no post text was captured)",
-      ]
-        .filter(Boolean)
-        .join("\n"),
-      180,
-      0.2,
-    );
-    const match = String(raw).match(/\{[\s\S]*\}/);
-    const data = match ? JSON.parse(match[0]) : {};
-    const title = clip(data.title, 64);
-    const message = clip(data.message, 160);
-    if (!title || !message)
-      throw new Error("Groq did not return reminder text.");
-    return { title, message };
-  }
-
   async function readDeadline(postText, authorName) {
     try {
       const parsed = parseDeadline(
@@ -224,5 +178,5 @@ const SavedInLlm = (() => {
     }
   }
 
-  return { readDeadline, reminderCopy, setTokenProvider };
+  return { readDeadline, setTokenProvider };
 })();

@@ -41,7 +41,7 @@ To run it while developing, open `chrome://extensions`, turn on **Developer mode
 
 **Sync recent** checks the top of the saved-posts list. After the first full fetch, that button stays the everyday action and the longer one is labeled **Scan entire list**. Only a finished full fetch can mark posts that never appeared as no longer saved. An hourly nudge can suggest a sync. It does not scrape in the background.
 
-Posts you added only with **Add to calendar** are kept even if they never appear on LinkedIn’s saved-posts page.
+Posts you added with **Add to calendar** or **Reminder set** are kept even if they never appear on LinkedIn’s saved-posts page.
 
 ### File a post while you save it on LinkedIn
 
@@ -49,6 +49,7 @@ Posts you added only with **Add to calendar** are kept even if they never appear
 2. SavedIn opens a panel: **Save to a label**.
 3. Choose a label, or create one, then write a short note and click **Save label**.
 4. Or click **Add to calendar**. The first time, sign in with Google and allow Calendar access. The post is stored under **Added to calendar**, and the event is added to that Google Calendar. You can still pick a different label afterward.
+5. If you decline the Google sign-in, the button still does something useful: SavedIn sets a reminder this browser shows, and files the post under **Reminders in this browser**.
 
 Closing the panel without either action leaves LinkedIn’s own Save as it is. SavedIn does not file that post.
 
@@ -57,7 +58,8 @@ Closing the panel without either action leaves LinkedIn’s own Save as it is. S
 1. On the LinkedIn home feed, click **Add to calendar** on the post.
 2. The button changes to **Connecting Google Calendar…**, then **Reading the post…**, then **Added to calendar**.
 3. SavedIn stores the post under **Added to calendar** and creates the Google Calendar event. The event description includes the link back to the post.
-4. Click **Added to calendar** again on that same page if you want the event removed from Google Calendar. The post stays in the library.
+4. If the Google sign-in is declined, the button ends at **Reminder set** instead. The post goes under **Reminders in this browser**, and this browser shows the reminder.
+5. Click **Added to calendar**, or **Reminder set**, again on that same page if you want the reminder removed. The post stays in the library.
 
 Scroll away and the button can say **Add to calendar** again. The stored post is still one row, keyed by the post’s LinkedIn id. Adding it again replaces the previous event.
 
@@ -65,8 +67,14 @@ Scroll away and the button can say **Add to calendar** again. The stored post is
 
 1. Open Google Calendar for the account you signed in with.
 2. The event title is the short action from the post, such as “Apply at Stripe”. If the post had a future deadline, the event is at the end of that day. Otherwise it is 24 hours after you clicked **Add to calendar**.
-3. Google reminds you 10 minutes before the event, by popup and by email. SavedIn does not send its own browser notification for this.
+3. Google reminds you 10 minutes before the event, by popup and by email.
 4. Open the event to get the LinkedIn link.
+
+### If you do not connect Google Calendar
+
+Declining the Google sign-in does not lose the reminder. SavedIn keeps the reminder time in the library and this browser shows the reminder itself, as a Chrome notification. Clicking the notification opens the post.
+
+Chrome wakes SavedIn at the reminder time with an alarm. If Chrome was closed at that moment, SavedIn shows the reminder the next time you open a LinkedIn tab. Without a Google account SavedIn cannot read the deadline from the post, so that reminder is set 24 hours ahead. There is no Google popup or email in this case, because no event exists.
 
 ### Come back later
 
@@ -84,7 +92,7 @@ Scroll away and the button can say **Add to calendar** again. The stored post is
 - `content.js` — Scrolls the saved-posts page and reads each card.
 - `save-prompt.js` — The Save panel, and the **Add to calendar** button on the feed.
 - `content.css` — Styles for the progress panel, the save panel, and the feed button.
-- `background.js` — Stores posts, opens the library, signs in to Google, and creates or removes the Calendar event.
+- `background.js` — Stores posts, opens the library, signs in to Google, creates or removes the Calendar event, and raises the browser reminder when Calendar is not connected.
 - `db.js` — IndexedDB store used by the service worker and the library page.
 - `deadline.js` — How a deadline is described in the library and the panel.
 - `llm.js` — Asks the proxy Worker to read the deadline from the post, sending the Google token from the Calendar sign-in.
@@ -103,6 +111,7 @@ Scroll away and the button can say **Add to calendar** again. The stored post is
 - After you reload the extension, refresh LinkedIn tabs that were already open.
 - Add to calendar uses the Google account you approve the first time. A later click does not ask you to sign in again unless that access is revoked.
 - The event is on your primary Google Calendar. Google’s own reminder settings deliver the popup and the email.
+- Without that Google account the reminder is a Chrome notification from this browser. It arrives while Chrome is running, or at the next start or LinkedIn tab if Chrome was closed at that time.
 
 ## License
 

@@ -209,10 +209,6 @@ async function handleMessage(request) {
     case "scheduleReminder": {
       const deadline = request.deadline || {};
       const existing = await SavedInDB.getPost(request.post?.urn);
-      const shelf = existing?.shelfId ? null : await SavedInDB.ensureShelf(
-        "Added to calendar",
-        "Posts you added to the calendar."
-      );
       await SavedInDB.upsertPosts(
         [
           {
@@ -222,7 +218,6 @@ async function handleMessage(request) {
             eventLabel: deadline.label || "",
             reminderOnly: false,
             localOnly: true,
-            ...(shelf ? { shelfId: shelf.id } : {}),
           },
         ],
         request.post?.source || "save"
@@ -230,9 +225,27 @@ async function handleMessage(request) {
       const saved = await SavedInDB.getPost(request.post?.urn);
       if (!saved) return { ok: false, error: "Could not store this post." };
       const reminder = await armDeadlineReminder(saved);
-      notifyLibraryUpdated();
       if (!reminder.ok) return { ok: false, error: reminder.error };
-      return { ok: true, reminder };
+      let shelf = null;
+      if (!existing?.shelfId) {
+        shelf =
+          reminder.channel === "calendar"
+            ? await SavedInDB.ensureShelf(
+                "Added to calendar",
+                "Posts you added to the calendar."
+              )
+            : await SavedInDB.ensureShelf(
+                "Reminders in this browser",
+                "Posts with a reminder this browser shows, because Google Calendar was not connected."
+              );
+        await SavedInDB.patchPost(saved.urn, {
+          shelfId: shelf.id,
+          shelfNote: "",
+          shelvedAt: Date.now(),
+        });
+      }
+      notifyLibraryUpdated();
+      return { ok: true, reminder: { ...reminder, shelfName: shelf?.name || "" } };
     }
     case "clearReminder": {
       const urn = request.urn;
@@ -319,21 +332,34 @@ function deadlineAlarmName(urn) {
   return `deadline:${urn}`;
 }
 
+// The person asked for a reminder, so they get one either way. Google Calendar
+// is the first choice: it emails them and pops up on their phone. When Calendar
+// is not connected, or the event could not be written, this browser is the only
+// thing left that knows the reminder exists. In that case an alarm wakes this
+// worker at remindAt and deliverReminder() raises the notification.
 async function armDeadlineReminder(post) {
   const planned = SavedInDeadline.eventTime(post.deadlineAt);
   const remindAt = planned.at;
   const created = await upsertCalendarEvent({ ...post, remindAt });
-  if (!created.ok) return { ok: false, error: created.error };
   await chrome.alarms.clear(deadlineAlarmName(post.urn));
-  await SavedInDB.patchPost(post.urn, {
-    remindAt,
-    calendarEventId: created.id,
-    calendarEventUrl: created.url,
-  });
+  // An event already on the calendar would keep reminding at its old time, so
+  // report the failure instead of stacking a second reminder beside it.
+  if (!created.ok && post.calendarEventId) return { ok: false, error: created.error };
+  const patch = { remindAt, reminderSentAt: null };
+  if (created.ok) {
+    patch.calendarEventId = created.id;
+    patch.calendarEventUrl = created.url;
+  }
+  await SavedInDB.patchPost(post.urn, patch);
+  if (!created.ok && remindAt > Date.now()) {
+    await chrome.alarms.create(deadlineAlarmName(post.urn), { when: remindAt });
+  }
   return {
     ok: true,
-    calendar: true,
-    url: created.url,
+    channel: created.ok ? "calendar" : "browser",
+    calendar: created.ok,
+    error: created.ok ? "" : created.error,
+    url: created.ok ? created.url : "",
     remindAt,
     fallback: planned.fallback,
     summary: SavedInDeadline.summary(post),
@@ -354,10 +380,15 @@ async function remindNextDeadline() {
   if (reminding) return { ok: true, reminded: false };
   reminding = true;
   try {
-    const posts = await SavedInDB.getAllPosts({ includeRemoved: false });
+    // The same set restoreDeadlineAlarms arms on startup: a post the user asked
+    // to be reminded about still owes them that reminder if it later vanishes
+    // from LinkedIn's saved list.
+    const posts = await SavedInDB.getAllPosts({ includeRemoved: true });
     const next = posts
-      .filter((post) => !post.reminderSentAt && !post.calendarEventId && post.remindAt && post.remindAt <= Date.now() && (post.deadlineKind || post.deadlineAt))
-      .sort((a, b) => (a.deadlineAt || Number.MAX_SAFE_INTEGER) - (b.deadlineAt || Number.MAX_SAFE_INTEGER))[0];
+      // remindAt is only stored when the person asked for a reminder, so a post
+      // with no deadline still qualifies: it came from a plain reminder click.
+      .filter((post) => !post.reminderSentAt && !post.calendarEventId && post.remindAt && post.remindAt <= Date.now())
+      .sort((a, b) => a.remindAt - b.remindAt)[0];
     if (!next) return { ok: true, reminded: false };
     await deliverReminder(next.urn);
     return { ok: true, reminded: true };
@@ -366,36 +397,35 @@ async function remindNextDeadline() {
   }
 }
 
-async function reminderText(post) {
+// The alarm path must not depend on the network or on a Google token: this
+// notification is built from what is already in the library.
+function reminderText(post) {
+  const squish = (value) => String(value || "").replace(/\s+/g, " ").trim();
+  const note = squish(post.shelfNote);
+  const name = squish(post.eventLabel) || squish(post.headline);
   if (!post.deadlineAt) {
-    try {
-      return await SavedInLlm.reminderCopy(post);
-    } catch (error) {
-      console.error("SavedIn: reminder copy failed", error);
-      const note = (post.shelfNote || "").replace(/\s+/g, " ").trim();
-      return {
-        title: note.slice(0, 64) || "A post worth opening again",
-        message: "You saved this without a deadline. Open it while it is still useful.",
-      };
-    }
+    return {
+      title: (note || name || "A post worth opening again").slice(0, 64),
+      message: "You saved this without a deadline. Open it while it is still useful.",
+    };
   }
-  const when = SavedInDeadline.formatDay(post.deadlineAt);
-  const note = (post.shelfNote || "").replace(/\s+/g, " ").trim();
+  const kind = SavedInDeadline.kindLabel(post.deadlineKind);
   return {
-    title: (note || `${SavedInDeadline.kindLabel(post.deadlineKind)} deadline`).slice(0, 42),
-    message: `Deadline ${when}.`,
+    title: (note || name || `${kind} deadline`).slice(0, 64),
+    message: `${kind} deadline ${SavedInDeadline.formatDay(post.deadlineAt)}.`,
   };
 }
 
 async function deliverReminder(urn) {
   const post = await SavedInDB.getPost(urn);
   if (!post || post.reminderSentAt || post.calendarEventId) return;
-  const copy = await reminderText(post);
+  const copy = reminderText(post);
   await chrome.notifications.create(notificationIdFor(urn), {
     type: "basic",
     iconUrl: chrome.runtime.getURL("images/icon128.png"),
     title: copy.title,
     message: copy.message,
+    contextMessage: "SavedIn reminder",
   });
   await SavedInDB.patchPost(urn, { reminderSentAt: Date.now() });
   await chrome.alarms.clear(deadlineAlarmName(urn));
@@ -431,6 +461,7 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
   const post = urn ? await SavedInDB.getPost(urn) : null;
   const url = openablePostUrl(post);
   if (url) await chrome.tabs.create({ url });
+  else await openDashboard();
   await chrome.notifications.clear(notificationId);
 });
 

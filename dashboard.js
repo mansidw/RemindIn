@@ -516,9 +516,16 @@ async function saveBookFiling(event) {
     const result = await filePost(payload);
     closeBook();
     await refresh();
-    if (result.reminder?.calendar) {
+    const reminder = result.reminder;
+    if (reminder?.channel === "browser") {
       statusEl.classList.remove("error");
-      const when = result.reminder.remindAt ? SavedInDeadline.formatWhen(result.reminder.remindAt) : "";
+      const when = reminder.remindAt ? SavedInDeadline.formatWhen(reminder.remindAt) : "";
+      statusEl.textContent = when
+        ? `Google Calendar was not connected, so SavedIn will remind you here for ${when}.`
+        : "Google Calendar was not connected, so SavedIn will remind you here.";
+    } else if (reminder?.calendar) {
+      statusEl.classList.remove("error");
+      const when = reminder.remindAt ? SavedInDeadline.formatWhen(reminder.remindAt) : "";
       statusEl.textContent = when
         ? `It's on your Google Calendar for ${when}.`
         : "It's on your Google Calendar.";
