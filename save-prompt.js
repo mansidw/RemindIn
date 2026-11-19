@@ -511,6 +511,12 @@ async function openShelfPrompt(post) {
       status.className = "savedin-deadline-error";
       status.textContent = "";
       const connected = await sendMessage({ action: "connectCalendar" });
+      if (connected?.stale) {
+        toggle.disabled = false;
+        toggle.textContent = "Add to calendar";
+        status.textContent = connected.error;
+        return;
+      }
       // Declining Google Calendar must not lose the reminder. Reading the
       // deadline needs the Google account too, so without it SavedIn sets a
       // plain reminder for tomorrow and keeps it in this browser.
@@ -857,6 +863,13 @@ async function addPostToCalendar(card, button) {
   }
 
   const signedIn = await connected;
+  if (signedIn?.stale) {
+    button.dataset.busy = "";
+    button.disabled = false;
+    button.textContent = "Add to calendar";
+    showShelfToast(signedIn.error);
+    return;
+  }
   // Same rule as the save panel: a declined Google account still gets a
   // reminder, kept in this browser.
   const calendarReady = Boolean(signedIn?.ok);
@@ -911,25 +924,46 @@ if (chrome?.runtime?.id) {
   });
 }
 
+const PAGE_RELOAD_HINT =
+  "SavedIn could not be reached from this tab, probably because it was reloaded. Refresh this LinkedIn tab, then try again.";
+
+// A tab left open across an extension reload keeps its old script, and every
+// message from it goes nowhere. Chrome answers with nothing at all, which used
+// to reach the caller as undefined and turn into a vague "Could not set a
+// reminder." Naming the tab as the broken half is the only useful thing here.
+function unreachable(detail) {
+  const text = String(detail || "");
+  const stale =
+    !text ||
+    /context invalidated|receiving end does not exist|message port closed|disconnected port/i.test(
+      text
+    );
+  return { ok: false, stale, error: stale ? PAGE_RELOAD_HINT : text };
+}
+
 function sendMessage(message) {
   return new Promise((resolve) => {
     let runtime;
     try {
       runtime = chrome.runtime;
     } catch (error) {
-      resolve(null);
+      resolve(unreachable(""));
       return;
     }
     if (!runtime?.id || typeof runtime.sendMessage !== "function") {
-      resolve(null);
+      resolve(unreachable(""));
       return;
     }
-    runtime.sendMessage(message, (response) => {
-      if (runtime.lastError) {
-        resolve({ ok: false, error: runtime.lastError.message });
-        return;
-      }
-      resolve(response);
-    });
+    try {
+      runtime.sendMessage(message, (response) => {
+        if (runtime.lastError) {
+          resolve(unreachable(runtime.lastError.message));
+          return;
+        }
+        resolve(response || unreachable(""));
+      });
+    } catch (error) {
+      resolve(unreachable(error.message));
+    }
   });
 }

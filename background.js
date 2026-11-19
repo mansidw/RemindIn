@@ -102,9 +102,28 @@ function connectCalendar(sendResponse) {
   if (authLoaded && memoryAuth?.refreshToken) {
     refreshAccessToken(memoryAuth.refreshToken)
       .then(() => sendResponse({ ok: true }))
-      .catch((error) => sendResponse({ ok: false, error: calendarAuthError(error.message) }));
+      .catch((error) => {
+        // refreshAccessToken() has already dropped a grant Google refused, so
+        // the consent window is the next step, not an error the person cannot
+        // act on. A dead network is different: the grant is kept and reported.
+        if (networkAuthError(error?.message)) {
+          sendResponse({ ok: false, error: calendarAuthError(error.message) });
+          return;
+        }
+        startAuthWindow(sendResponse);
+      });
     return;
   }
+  startAuthWindow(sendResponse);
+}
+
+function networkAuthError(message) {
+  return /failed to fetch|networkerror|load failed|network connection|timed out|timeout/i.test(
+    String(message || "")
+  );
+}
+
+function startAuthWindow(sendResponse) {
   try {
     beginInteractiveAuth(sendResponse);
   } catch (error) {
@@ -689,8 +708,14 @@ async function refreshAccessToken(refreshToken) {
       refresh_token: refreshToken,
     }), previous);
   } catch (error) {
-    memoryAuth = null;
-    await chrome.storage.local.remove(AUTH_STORAGE_KEY);
+    // Google refused the refresh token, so it can never work again: drop it and
+    // let the next connect attempt open the consent window. A network failure
+    // is different. The grant is still good, and deleting it would cost the
+    // person a fresh sign-in for no reason.
+    if (!networkAuthError(error?.message)) {
+      memoryAuth = null;
+      await chrome.storage.local.remove(AUTH_STORAGE_KEY);
+    }
     throw error;
   }
 }

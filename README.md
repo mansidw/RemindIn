@@ -112,7 +112,7 @@ Chrome wakes SavedIn at the reminder time with an alarm. If Chrome was closed at
 - Posts and labels are stored only in this browser.
 - A full fetch stops after several scrolls in a row add nothing new, or after a fixed number of scrolls. It does not receive a complete count from LinkedIn.
 - The first fetch can take several minutes. Sync recent is shorter and only covers the top of the list.
-- After you reload the extension, refresh LinkedIn tabs that were already open.
+- After you reload the extension, refresh LinkedIn tabs that were already open. Until you do, the feed button cannot reach SavedIn and says so.
 - Add to calendar uses the Google account you approve the first time. A later click does not ask you to sign in again unless that access is revoked.
 - The event is on your primary Google Calendar. Google’s own reminder settings deliver the popup and the email.
 - Without that Google account the reminder is a Chrome notification from this browser. It arrives while Chrome is running, or at the next start or LinkedIn tab if Chrome was closed at that time.
