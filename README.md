@@ -49,6 +49,7 @@ Posts you added with **Add to calendar** or **Reminder set** are kept even if th
 2. SavedIn opens a panel: **Save to a label**.
 3. Choose a label, or create one, then write a short note and click **Save label**.
 4. Or click **Add to calendar**. The first time, sign in with Google and allow Calendar access. The post is stored under **Added to calendar**, and the event is added to that Google Calendar. You can still pick a different label afterward.
+4. Or click **Add to calendar**. The first time, sign in with Google and allow Calendar access. The post is stored under **Added to calendar**, and the event is added to that Google Calendar. You can still pick a different label afterward.
 5. If you decline the Google sign-in, the button still does something useful: SavedIn sets a reminder this browser shows, and files the post under **Reminders in this browser**.
 
 Closing the panel without either action leaves LinkedIn’s own Save as it is. SavedIn does not file that post.
