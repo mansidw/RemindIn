@@ -2,9 +2,14 @@
   color-scheme: light;
   --ink: #1d2226;
   --muted: #5e6a75;
-  --line: #d6e4f0;
-  --blue: #0a66c2;
-  --paper: #f4f9fd;
+  --line: #e3e8ee;
+  /* RemindIn brand: deep navy field, amber signal. Deliberately not LinkedIn
+     blue, so the UI and the store icon read as their own product. */
+  --accent: #0b2239;
+  --accent-deep: #081a2b;
+  --signal: #f5a524;
+  --signal-soft: #fdf3e2;
+  --paper: #f7f9fb;
   --panel: #ffffff;
 }
 
@@ -85,7 +90,7 @@ input {
 
 h1 {
   margin: 0;
-  color: var(--blue);
+  color: var(--accent);
   font-size: clamp(40px, 5vw, 56px);
   font-weight: 650;
   letter-spacing: -0.05em;
@@ -124,7 +129,7 @@ h1 {
   width: 240px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #0a66c2;
+  background: #0b2239;
   color: #ffffff;
   font-size: 13px;
   font-weight: 500;
@@ -148,7 +153,7 @@ h1 {
 button {
   border: 0;
   background: transparent;
-  color: var(--blue);
+  color: var(--accent);
   border-radius: 999px;
   padding: 10px 16px;
   font-weight: 700;
@@ -157,7 +162,7 @@ button {
 }
 
 button:hover {
-  background: #e8f3fc;
+  background: #eef2f6;
 }
 
 button:active {
@@ -165,18 +170,18 @@ button:active {
 }
 
 button.primary {
-  background: var(--blue);
+  background: var(--accent);
   color: #ffffff;
 }
 
 button.primary:hover,
 .topbar button.primary:hover {
-  background: #004182;
+  background: var(--accent-deep);
   color: #ffffff;
 }
 
 .topbar button:not(.primary) {
-  box-shadow: inset 0 0 0 1.5px var(--blue);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 .status {
@@ -189,7 +194,7 @@ button.primary:hover,
   margin-top: 14px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: #e7f1fa;
+  background: #eef2f6;
 }
 
 .status.error {
@@ -238,7 +243,7 @@ button.primary:hover,
   width: min(420px, calc(100% - 48px));
   padding: 14px 16px;
   border-radius: 14px;
-  background: #0a66c2;
+  background: #0b2239;
   color: #ffffff;
   font-size: 14px;
   font-weight: 600;
@@ -300,7 +305,7 @@ button.primary:hover,
 .stat strong {
   display: block;
   font-family: "Google Sans", sans-serif;
-  color: var(--blue);
+  color: var(--accent);
   font-size: 28px;
   font-weight: 650;
   letter-spacing: -0.04em;
@@ -347,7 +352,7 @@ button.primary:hover,
 #search {
   width: 100%;
   min-width: 0;
-  border: 1.5px solid var(--blue);
+  border: 1.5px solid var(--accent);
   border-radius: 999px;
   padding: 12px 18px;
   font: inherit;
@@ -358,8 +363,8 @@ button.primary:hover,
 #search:focus {
   outline: none;
   background: #ffffff;
-  border-color: #004182;
-  box-shadow: 0 0 0 3px #d6e8f7;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(245, 165, 36, 0.45);
 }
 
 .views {
@@ -367,7 +372,7 @@ button.primary:hover,
   gap: 0;
   padding: 4px;
   border-radius: 999px;
-  background: #e7f1fa;
+  background: #eef2f6;
 }
 
 .views button,
@@ -384,7 +389,7 @@ button.primary:hover,
 .views button.active,
 .views button.active:hover {
   background: #ffffff;
-  color: var(--blue);
+  color: var(--accent);
 }
 
 .removed-toggle {
@@ -413,12 +418,12 @@ button.primary:hover,
   border-radius: 16px;
   background: #ffffff;
   border: 1px solid var(--line);
-  border-top: 3px solid var(--blue);
+  border-top: 3px solid var(--signal);
   box-shadow: none;
 }
 
 .label-card:hover {
-  background: #f7fbfe;
+  background: #f7f9fb;
 }
 
 button.label-open,
@@ -490,7 +495,7 @@ button.label-open:active {
 
 .label-bar h2 {
   margin: 0;
-  color: var(--blue);
+  color: var(--accent);
   font-size: clamp(28px, 4vw, 40px);
   font-weight: 650;
   letter-spacing: -0.04em;
@@ -569,9 +574,9 @@ button.label-edit:active {
 }
 
 .post:hover {
-  border-color: #a9c9e8;
+  border-color: #c8d6e5;
   background: #ffffff;
-  box-shadow: 0 6px 18px -12px rgba(10, 102, 194, 0.55);
+  box-shadow: 0 6px 18px -12px rgba(11, 34, 57, 0.45);
   transform: translateY(-1px);
 }
 
@@ -581,7 +586,7 @@ button.label-edit:active {
 }
 
 .post:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -591,7 +596,7 @@ button.label-edit:active {
   position: absolute;
   top: 15px;
   right: 16px;
-  color: var(--blue);
+  color: var(--accent);
   font-size: 15px;
   font-weight: 700;
   line-height: 1;
@@ -666,8 +671,8 @@ button.label-edit:active {
 
 .tag {
   font-size: 12px;
-  background: #e8f3fc;
-  color: var(--blue);
+  background: var(--signal-soft);
+  color: var(--accent);
   border-radius: 999px;
   padding: 2px 8px;
 }
@@ -675,7 +680,7 @@ button.label-edit:active {
 .post a {
   display: inline-block;
   margin-top: 10px;
-  color: var(--blue);
+  color: var(--accent);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -803,7 +808,7 @@ button.danger-text:active {
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: #e7f1fa;
+  background: #eef2f6;
   box-shadow: none;
 }
 
@@ -830,7 +835,7 @@ button.danger-text:active {
 
 .book-kicker {
   margin: 0;
-  color: var(--blue);
+  color: var(--accent);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;

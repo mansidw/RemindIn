@@ -1,11 +1,11 @@
 (async () => {
-  if (window.__savedInRunning) return;
-  window.__savedInRunning = true;
+  if (window.__remindInRunning) return;
+  window.__remindInRunning = true;
 
   const params = new URLSearchParams(window.location.search);
-  const mode = params.has("SavedIn_setup")
+  const mode = params.has("RemindIn_setup")
     ? "setup"
-    : params.has("SavedIn_sync")
+    : params.has("RemindIn_sync")
       ? "sync"
       : null;
 
@@ -81,7 +81,7 @@
 
     showDone(panel, seen.size, fullScrape);
   } catch (error) {
-    console.error("SavedIn:", error);
+    console.error("RemindIn:", error);
     setPanel(panel, error.message || "Scrape failed", seen.size, true);
     await send({ action: "scrapingError", error: error.message || "Scrape failed" });
   }
@@ -204,12 +204,12 @@ async function expandSnippets(limit) {
 
 function createPanel(fullScrape) {
   const panel = document.createElement("aside");
-  panel.id = "savedin-panel";
+  panel.id = "remindin-panel";
   panel.innerHTML = `
-    <div class="savedin-panel-title">SavedIn</div>
-    <div class="savedin-panel-status">Starting…</div>
-    <div class="savedin-panel-count">0 posts</div>
-    <div class="savedin-panel-note">${
+    <div class="remindin-panel-title">RemindIn</div>
+    <div class="remindin-panel-status">Starting…</div>
+    <div class="remindin-panel-count">0 posts</div>
+    <div class="remindin-panel-note">${
       fullScrape
         ? "Full fetch. Leave this tab open."
         : "Checking the latest saved posts."
@@ -219,8 +219,8 @@ function createPanel(fullScrape) {
 }
 
 function setPanel(panel, status, count, isError) {
-  const statusNode = panel.querySelector(".savedin-panel-status");
-  const countNode = panel.querySelector(".savedin-panel-count");
+  const statusNode = panel.querySelector(".remindin-panel-status");
+  const countNode = panel.querySelector(".remindin-panel-count");
   if (statusNode) {
     statusNode.textContent = status;
     statusNode.classList.toggle("is-error", Boolean(isError));
@@ -231,20 +231,20 @@ function setPanel(panel, status, count, isError) {
 function showDone(panel, count, fullScrape) {
   panel.innerHTML = "";
   const title = document.createElement("div");
-  title.className = "savedin-panel-title";
-  title.textContent = "SavedIn";
+  title.className = "remindin-panel-title";
+  title.textContent = "RemindIn";
 
   const status = document.createElement("div");
-  status.className = "savedin-panel-status";
+  status.className = "remindin-panel-status";
   status.textContent = fullScrape ? "All saved posts stored." : "Recent posts stored.";
 
   const countNode = document.createElement("div");
-  countNode.className = "savedin-panel-count";
+  countNode.className = "remindin-panel-count";
   countNode.textContent = `${count} posts`;
 
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "savedin-panel-button";
+  button.className = "remindin-panel-button";
   button.textContent = "Open library";
   button.addEventListener("click", () => {
     send({ action: "openDashboard" });

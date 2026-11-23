@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Privacy policy — SavedIn</title>
-    <link rel="icon" href="../images/savedin_icon.png" />
+    <title>Privacy policy — RemindIn</title>
+    <link rel="icon" href="../images/remindin_icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,7 +16,7 @@
   <body>
     <div class="wrap">
       <header>
-        <p class="wordmark"><a href="../">SavedIn</a></p>
+        <p class="wordmark"><a href="../">RemindIn</a></p>
         <nav aria-label="Site">
           <a href="../">Home</a>
           <a href="./" aria-current="page">Privacy</a>
@@ -25,25 +25,25 @@
       </header>
 
       <h1>Privacy policy</h1>
-      <p class="lead">Effective 13 November 2026. This page describes what SavedIn does with information on your computer and with Google.</p>
+      <p class="lead">Effective 13 November 2026. This page describes what RemindIn does with information on your computer and with Google.</p>
 
       <section>
         <h2>Who we are</h2>
         <p>
-          SavedIn is a Chrome extension published by Mansi Dwivedi. Contact:
+          RemindIn is a Chrome extension published by Mansi Dwivedi. Contact:
           <a href="mailto:dwivedimav@gmail.com">dwivedimav@gmail.com</a>.
-          SavedIn does not operate a user account or a server that stores your library.
+          RemindIn does not operate a user account or a server that stores your library.
         </p>
       </section>
 
       <section>
         <h2>What stays in this browser</h2>
-        <p>SavedIn stores the following in this browser, in IndexedDB and extension storage:</p>
+        <p>RemindIn stores the following in this browser, in IndexedDB and extension storage:</p>
         <ul>
           <li>LinkedIn posts you fetch or add, including author, headline, text, hashtags, and the link.</li>
           <li>Labels and the note you write about a post.</li>
           <li>A deadline, a reminder time, and, when a post is on Google Calendar, the id of that event.</li>
-          <li>The Google tokens used to create or delete that calendar event. They are kept in this browser. Because SavedIn’s client secret lives on its sign-in proxy rather than on your computer, the one-time code and those tokens pass through that proxy on Cloudflare, which relays them and does not store them.</li>
+          <li>The Google tokens used to create or delete that calendar event. They are kept in this browser. Because RemindIn’s client secret lives on its sign-in proxy rather than on your computer, the one-time code and those tokens pass through that proxy on Cloudflare, which relays them and does not store them.</li>
         </ul>
         <p>
           A reminder that this browser shows is a Chrome notification built from that local copy.
@@ -52,7 +52,7 @@
         </p>
         <p>
           Removing the extension, or clearing this browser’s extension data, removes that copy.
-          Download Excel writes a spreadsheet to this computer. That file is not uploaded by SavedIn.
+          Download Excel writes a spreadsheet to this computer. That file is not uploaded by RemindIn.
         </p>
       </section>
 
@@ -61,22 +61,22 @@
         <p>
           When you choose Add to calendar, Google asks you to sign in and to allow the
           Calendar permission <code>https://www.googleapis.com/auth/calendar.events</code>.
-          SavedIn uses that permission only to create, update, or delete an event on the
+          RemindIn uses that permission only to create, update, or delete an event on the
           primary calendar of the Google account you approve.
         </p>
         <p>
-          SavedIn does not sell Google user data, does not use it for advertising, and does
+          RemindIn does not sell Google user data, does not use it for advertising, and does
           not transfer it to others except as needed to talk to Google’s Calendar API for
           that event. The event title, time, description, and the LinkedIn link are sent to
           Google so the event can be saved. <strong>Disconnect</strong>, at the bottom of the
           library page, revokes that access and deletes the tokens from this browser. You can
-          also remove SavedIn’s access at
+          also remove RemindIn’s access at
           <a href="https://myaccount.google.com/permissions">Google Account permissions</a>.
         </p>
         <p>
-          SavedIn’s use of information received from Google APIs adheres to the
+          RemindIn’s use of information received from Google APIs adheres to the
           <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
-          including the Limited Use requirements. SavedIn does not use or transfer Google
+          including the Limited Use requirements. RemindIn does not use or transfer Google
           user data to serve advertising, to determine creditworthiness or for lending
           purposes, or for any purpose unrelated to the calendar reminder you asked for.
         </p>
@@ -85,18 +85,18 @@
       <section>
         <h2>Groq</h2>
         <p>
-          When you add a post to the calendar, SavedIn sends that post’s text, and the
-          author’s name, to SavedIn’s proxy Worker, a small service on Cloudflare Workers,
+          When you add a post to the calendar, RemindIn sends that post’s text, and the
+          author’s name, to RemindIn’s proxy Worker, a small service on Cloudflare Workers,
           which forwards it to Groq. Groq reads whether the post is a job, hackathon,
           competition, or something else, looks for a date, and suggests a short event
-          title. SavedIn does not send your whole library to Groq. Groq’s handling of that
+          title. RemindIn does not send your whole library to Groq. Groq’s handling of that
           request is described in
           <a href="https://groq.com/privacy-policy/">Groq’s privacy policy</a>.
         </p>
         <p>
           The proxy Worker checks the Google access token from your Calendar sign-in before
           it forwards any request, so a post is only sent for an account that has approved
-          SavedIn. That token goes to the Worker for the check and is not sent to Groq. The
+          RemindIn. That token goes to the Worker for the check and is not sent to Groq. The
           Worker keeps the Groq key and the Google client secret, so neither is stored in
           the extension. The Worker’s logs record the status of each request, not the post
           text.
@@ -106,7 +106,7 @@
       <section>
         <h2>LinkedIn</h2>
         <p>
-          SavedIn runs on linkedin.com while you are signed in there. It reads posts on the
+          RemindIn runs on linkedin.com while you are signed in there. It reads posts on the
           page in front of you so it can store them locally or add them to the calendar.
           It does not ask LinkedIn for a separate login, and it does not post to LinkedIn
           on your behalf.
@@ -124,7 +124,7 @@
 
       <section>
         <h2>Children</h2>
-        <p>SavedIn is not directed at children under 13.</p>
+        <p>RemindIn is not directed at children under 13.</p>
       </section>
 
       <section>
@@ -137,7 +137,7 @@
 
       <footer>
         <p>
-          <a href="../">SavedIn</a>
+          <a href="../">RemindIn</a>
           · <a href="../terms/">Terms</a>
           · <a href="mailto:dwivedimav@gmail.com">dwivedimav@gmail.com</a>
         </p>

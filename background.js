@@ -3,35 +3,35 @@ importScripts("proxy.js", "deadline.js", "llm.js", "db.js");
 // The Groq key and the Google client secret live in the proxy Worker, so this
 // worker never holds either. llm.js asks for a Google access token instead,
 // and the proxy checks that token before it spends any Groq quota.
-SavedInLlm.setTokenProvider({
+RemindInLlm.setTokenProvider({
   get: () => calendarToken(),
   invalidate: () => clearAccessToken(),
 });
 
 
 const DASHBOARD_URL = chrome.runtime.getURL("dashboard.html");
-const SETUP_URL = "https://www.linkedin.com/my-items/saved-posts/?SavedIn_setup=true";
-const SYNC_URL = "https://www.linkedin.com/my-items/saved-posts/?SavedIn_sync=true";
+const SETUP_URL = "https://www.linkedin.com/my-items/saved-posts/?RemindIn_setup=true";
+const SYNC_URL = "https://www.linkedin.com/my-items/saved-posts/?RemindIn_sync=true";
 // The Calendar reminder email shows the event description, so the first line
 // says where the event came from. Keep it plain ASCII: it is sent to Google.
-const EVENT_ORIGIN = "Added by SavedIn, the Chrome extension that turns a saved LinkedIn post into this calendar reminder.";
+const EVENT_ORIGIN = "Added by RemindIn, the Chrome extension that turns a saved LinkedIn post into this calendar reminder.";
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create("syncReminder", { periodInMinutes: 60 });
   migrateLegacyUrns().catch((error) => {
-    console.error("SavedIn: legacy migration failed", error);
+    console.error("RemindIn: legacy migration failed", error);
   });
   restoreDeadlineAlarms().catch((error) => {
-    console.error("SavedIn: could not restore deadline reminders", error);
+    console.error("RemindIn: could not restore deadline reminders", error);
   });
 });
 
 chrome.runtime.onStartup.addListener(() => {
   migrateLegacyUrns().catch((error) => {
-    console.error("SavedIn: legacy migration failed", error);
+    console.error("RemindIn: legacy migration failed", error);
   });
   restoreDeadlineAlarms().catch((error) => {
-    console.error("SavedIn: could not restore deadline reminders", error);
+    console.error("RemindIn: could not restore deadline reminders", error);
   });
 });
 
@@ -42,17 +42,17 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
   if (alarm.name !== "syncReminder") return;
 
-  const state = await SavedInDB.getSyncState();
+  const state = await RemindInDB.getSyncState();
   const lastTouch = state.lastDeltaSync || state.lastFullSync || 0;
   if (Date.now() - lastTouch < 60 * 60 * 1000) return;
 
-  await SavedInDB.setSyncState({ syncSuggested: true });
+  await RemindInDB.setSyncState({ syncSuggested: true });
   notifyLibraryUpdated();
 });
 
 chrome.action.onClicked.addListener(() => {
   openDashboard().catch((error) => {
-    console.error("SavedIn: could not open dashboard", error);
+    console.error("RemindIn: could not open dashboard", error);
   });
 });
 
@@ -64,7 +64,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
   handleMessage(request)
     .then((result) => sendResponse(result))
     .catch((error) => {
-      console.error("SavedIn:", request?.action, error);
+      console.error("RemindIn:", request?.action, error);
       sendResponse({ ok: false, error: error.message });
     });
   return true;
@@ -91,7 +91,7 @@ function connectCalendar(sendResponse) {
   if (!googleClientReady()) {
     sendResponse({
       ok: false,
-      error: "Add your Google OAuth client id in manifest.json, then reload SavedIn.",
+      error: "Add your Google OAuth client id in manifest.json, then reload RemindIn.",
     });
     return;
   }
@@ -174,7 +174,7 @@ async function handleMessage(request) {
       await openLinkedIn(request.mode === "sync" ? "sync" : "setup");
       return { ok: true };
     case "scrapeStarted":
-      await SavedInDB.setSyncState({
+      await RemindInDB.setSyncState({
         status: "running",
         mode: request.mode || "setup",
         lastError: null,
@@ -183,7 +183,7 @@ async function handleMessage(request) {
       notifyLibraryUpdated();
       return { ok: true };
     case "scrapeProgress":
-      await SavedInDB.setSyncState({
+      await RemindInDB.setSyncState({
         status: "running",
         mode: request.mode || "setup",
         lastRunCount: request.found || 0,
@@ -191,13 +191,13 @@ async function handleMessage(request) {
       notifyLibraryUpdated();
       return { ok: true };
     case "upsertPosts":
-      await SavedInDB.upsertPosts(request.posts || [], request.source);
+      await RemindInDB.upsertPosts(request.posts || [], request.source);
       notifyLibraryUpdated();
       return { ok: true };
     case "getShelves":
-      return { ok: true, shelves: await SavedInDB.getShelves() };
+      return { ok: true, shelves: await RemindInDB.getShelves() };
     case "shelvePost": {
-      const shelf = await SavedInDB.shelvePost({
+      const shelf = await RemindInDB.shelvePost({
         post: request.post,
         shelfId: request.shelfId,
         newShelf: request.newShelf,
@@ -206,7 +206,7 @@ async function handleMessage(request) {
           ? { deadline: request.deadline }
           : {}),
       });
-      const saved = await SavedInDB.getPost(request.post?.urn);
+      const saved = await RemindInDB.getPost(request.post?.urn);
       let reminder = null;
       if (saved && Object.prototype.hasOwnProperty.call(request, "deadline")) {
         if (!request.deadline && saved.calendarEventId) {
@@ -215,7 +215,7 @@ async function handleMessage(request) {
         }
         if (!request.deadline) {
           await chrome.alarms.clear(deadlineAlarmName(saved.urn));
-          await SavedInDB.patchPost(saved.urn, { calendarEventId: "", calendarEventUrl: "", remindAt: null });
+          await RemindInDB.patchPost(saved.urn, { calendarEventId: "", calendarEventUrl: "", remindAt: null });
           reminder = { cleared: true };
         } else if (!saved.reminderSentAt) {
           reminder = await armDeadlineReminder(saved);
@@ -227,8 +227,8 @@ async function handleMessage(request) {
     }
     case "scheduleReminder": {
       const deadline = request.deadline || {};
-      const existing = await SavedInDB.getPost(request.post?.urn);
-      await SavedInDB.upsertPosts(
+      const existing = await RemindInDB.getPost(request.post?.urn);
+      await RemindInDB.upsertPosts(
         [
           {
             ...request.post,
@@ -241,7 +241,7 @@ async function handleMessage(request) {
         ],
         request.post?.source || "save"
       );
-      const saved = await SavedInDB.getPost(request.post?.urn);
+      const saved = await RemindInDB.getPost(request.post?.urn);
       if (!saved) return { ok: false, error: "Could not store this post." };
       const reminder = await armDeadlineReminder(saved);
       if (!reminder.ok) return { ok: false, error: reminder.error };
@@ -249,15 +249,15 @@ async function handleMessage(request) {
       if (!existing?.shelfId) {
         shelf =
           reminder.channel === "calendar"
-            ? await SavedInDB.ensureShelf(
+            ? await RemindInDB.ensureShelf(
                 "Added to calendar",
                 "Posts you added to the calendar."
               )
-            : await SavedInDB.ensureShelf(
+            : await RemindInDB.ensureShelf(
                 "Reminders in this browser",
                 "Posts with a reminder this browser shows, because Google Calendar was not connected."
               );
-        await SavedInDB.patchPost(saved.urn, {
+        await RemindInDB.patchPost(saved.urn, {
           shelfId: shelf.id,
           shelfNote: "",
           shelvedAt: Date.now(),
@@ -270,13 +270,13 @@ async function handleMessage(request) {
       const urn = request.urn;
       if (!urn) return { ok: false, error: "Missing post." };
       await chrome.alarms.clear(deadlineAlarmName(urn));
-      const existing = await SavedInDB.getPost(urn);
+      const existing = await RemindInDB.getPost(urn);
       if (existing?.calendarEventId) {
         const removed = await deleteCalendarEvent(existing);
         if (!removed.ok) return { ok: false, error: removed.error };
       }
       if (existing) {
-        await SavedInDB.patchPost(urn, {
+        await RemindInDB.patchPost(urn, {
           deadlineAt: existing.reminderSentAt ? existing.deadlineAt : null,
           remindAt: null,
           deadlineKind: existing.reminderSentAt ? existing.deadlineKind : "",
@@ -293,7 +293,7 @@ async function handleMessage(request) {
     case "disconnectCalendar":
       return disconnectCalendar();
     case "readDeadline":
-      return SavedInLlm.readDeadline(request.text || "", request.authorName || "");
+      return RemindInLlm.readDeadline(request.text || "", request.authorName || "");
     case "remindNextDeadline":
       return remindNextDeadline();
     case "setupFinished": {
@@ -301,11 +301,11 @@ async function handleMessage(request) {
       let removed = 0;
       let skipped = false;
       if (request.mode === "setup") {
-        const result = await SavedInDB.markMissingRemoved(seenUrns);
+        const result = await RemindInDB.markMissingRemoved(seenUrns);
         removed = result.removed;
         skipped = result.skipped;
       }
-      await SavedInDB.setSyncState({
+      await RemindInDB.setSyncState({
         status: skipped ? "error" : "idle",
         mode: request.mode || "setup",
         lastError: skipped ? "No saved posts were found on the page." : null,
@@ -319,7 +319,7 @@ async function handleMessage(request) {
       return { ok: true, removed, skipped };
     }
     case "scrapingError":
-      await SavedInDB.setSyncState({
+      await RemindInDB.setSyncState({
         status: "error",
         lastError: request.error || "Scrape failed",
       });
@@ -355,7 +355,7 @@ async function openDashboardTab() {
     });
     return contexts.find((context) => context.tabId >= 0) || null;
   } catch (error) {
-    console.error("SavedIn: could not look for an open library tab", error);
+    console.error("RemindIn: could not look for an open library tab", error);
     return null;
   }
 }
@@ -379,7 +379,7 @@ function deadlineAlarmName(urn) {
 // thing left that knows the reminder exists. In that case an alarm wakes this
 // worker at remindAt and deliverReminder() raises the notification.
 async function armDeadlineReminder(post) {
-  const planned = SavedInDeadline.eventTime(post.deadlineAt);
+  const planned = RemindInDeadline.eventTime(post.deadlineAt);
   const remindAt = planned.at;
   const created = await upsertCalendarEvent({ ...post, remindAt });
   await chrome.alarms.clear(deadlineAlarmName(post.urn));
@@ -391,7 +391,7 @@ async function armDeadlineReminder(post) {
     patch.calendarEventId = created.id;
     patch.calendarEventUrl = created.url;
   }
-  await SavedInDB.patchPost(post.urn, patch);
+  await RemindInDB.patchPost(post.urn, patch);
   if (!created.ok && remindAt > Date.now()) {
     await chrome.alarms.create(deadlineAlarmName(post.urn), { when: remindAt });
   }
@@ -403,12 +403,12 @@ async function armDeadlineReminder(post) {
     url: created.ok ? created.url : "",
     remindAt,
     fallback: planned.fallback,
-    summary: SavedInDeadline.summary(post),
+    summary: RemindInDeadline.summary(post),
   };
 }
 
 async function restoreDeadlineAlarms() {
-  const posts = await SavedInDB.getAllPosts({ includeRemoved: true });
+  const posts = await RemindInDB.getAllPosts({ includeRemoved: true });
   for (const post of posts) {
     if (post.reminderSentAt || post.calendarEventId || !post.remindAt || post.remindAt <= Date.now()) continue;
     await chrome.alarms.create(deadlineAlarmName(post.urn), { when: post.remindAt });
@@ -424,7 +424,7 @@ async function remindNextDeadline() {
     // The same set restoreDeadlineAlarms arms on startup: a post the user asked
     // to be reminded about still owes them that reminder if it later vanishes
     // from LinkedIn's saved list.
-    const posts = await SavedInDB.getAllPosts({ includeRemoved: true });
+    const posts = await RemindInDB.getAllPosts({ includeRemoved: true });
     const next = posts
       // remindAt is only stored when the person asked for a reminder, so a post
       // with no deadline still qualifies: it came from a plain reminder click.
@@ -450,15 +450,15 @@ function reminderText(post) {
       message: "You saved this without a deadline. Open it while it is still useful.",
     };
   }
-  const kind = SavedInDeadline.kindLabel(post.deadlineKind);
+  const kind = RemindInDeadline.kindLabel(post.deadlineKind);
   return {
     title: (note || name || `${kind} deadline`).slice(0, 64),
-    message: `${kind} deadline ${SavedInDeadline.formatDay(post.deadlineAt)}.`,
+    message: `${kind} deadline ${RemindInDeadline.formatDay(post.deadlineAt)}.`,
   };
 }
 
 async function deliverReminder(urn) {
-  const post = await SavedInDB.getPost(urn);
+  const post = await RemindInDB.getPost(urn);
   if (!post || post.reminderSentAt || post.calendarEventId) return;
   const copy = reminderText(post);
   await chrome.notifications.create(notificationIdFor(urn), {
@@ -466,9 +466,9 @@ async function deliverReminder(urn) {
     iconUrl: chrome.runtime.getURL("images/icon128.png"),
     title: copy.title,
     message: copy.message,
-    contextMessage: "SavedIn reminder",
+    contextMessage: "RemindIn reminder",
   });
-  await SavedInDB.patchPost(urn, { reminderSentAt: Date.now() });
+  await RemindInDB.patchPost(urn, { reminderSentAt: Date.now() });
   await chrome.alarms.clear(deadlineAlarmName(urn));
   notifyLibraryUpdated();
 }
@@ -499,7 +499,7 @@ function openablePostUrl(post) {
 
 chrome.notifications.onClicked.addListener(async (notificationId) => {
   const urn = urnFromNotificationId(notificationId) || (notificationId.startsWith("deadline:") ? notificationId.slice("deadline:".length) : "");
-  const post = urn ? await SavedInDB.getPost(urn) : null;
+  const post = urn ? await RemindInDB.getPost(urn) : null;
   const url = openablePostUrl(post);
   if (url) await chrome.tabs.create({ url });
   else await openDashboard();
@@ -511,7 +511,7 @@ async function upsertCalendarEvent(post) {
     if (!googleClientReady()) {
       return {
         ok: false,
-        error: "Add your Google OAuth client id in manifest.json, then reload SavedIn.",
+        error: "Add your Google OAuth client id in manifest.json, then reload RemindIn.",
       };
     }
     const token = await calendarToken();
@@ -575,9 +575,9 @@ function calendarEventBody(post) {
   const start = post.remindAt;
   const onDeadline = post.deadlineAt && start === post.deadlineAt;
   const whenLine = onDeadline
-    ? `Deadline ${SavedInDeadline.formatDay(post.deadlineAt)}`
+    ? `Deadline ${RemindInDeadline.formatDay(post.deadlineAt)}`
     : post.deadlineAt
-      ? `The deadline in the post (${SavedInDeadline.formatDay(post.deadlineAt)}) has passed. This reminder is 24 hours after you added it.`
+      ? `The deadline in the post (${RemindInDeadline.formatDay(post.deadlineAt)}) has passed. This reminder is 24 hours after you added it.`
       : "";
   return {
     summary: calendarTitle(post),
@@ -613,20 +613,20 @@ function googleClientReady() {
 function calendarAuthError(message) {
   const text = String(message || "");
   const redirect = chrome.identity.getRedirectURL();
-  if (/SAVEDIN_GOOGLE_CLIENT_SECRET|GOOGLE_CLIENT_ID/i.test(text)) {
-    return "SavedIn's sign-in service is not set up. Whoever runs it needs to add the Google client id and secret to the proxy Worker.";
+  if (/REMINDIN_GOOGLE_CLIENT_SECRET|GOOGLE_CLIENT_ID/i.test(text)) {
+    return "RemindIn's sign-in service is not set up. Whoever runs it needs to add the Google client id and secret to the proxy Worker.";
   }
   if (/failed to fetch|networkerror|load failed/i.test(text)) {
-    return "SavedIn could not reach its sign-in service. Check your connection and try again.";
+    return "RemindIn could not reach its sign-in service. Check your connection and try again.";
   }
   if (/invalid_grant/i.test(text)) {
     return "Google sign-in has expired. Click Add to calendar again and allow Calendar access.";
   }
   if (/redirect_uri|custom uri scheme|invalid_request/i.test(text)) {
-    return `Google rejected the old custom-scheme sign-in. Create an OAuth client of type Web application, add this exact Authorized redirect URI: ${redirect} Then replace oauth2.client_id in manifest.json with that client ID and reload SavedIn.`;
+    return `Google rejected the old custom-scheme sign-in. Create an OAuth client of type Web application, add this exact Authorized redirect URI: ${redirect} Then replace oauth2.client_id in manifest.json with that client ID and reload RemindIn.`;
   }
   if (!googleClientReady() || /bad client id|invalid_client|OAuth2 request failed/i.test(text)) {
-    return "Add your Google OAuth client id in manifest.json, then reload SavedIn.";
+    return "Add your Google OAuth client id in manifest.json, then reload RemindIn.";
   }
   if (/not approved|did not approve|cancel|revoked|closed|user gesture|OAuth2 not granted/i.test(text)) {
     return "Google sign-in was cancelled. Add to calendar needs access to your Google Calendar.";
@@ -664,7 +664,7 @@ async function calendarStatus() {
 }
 
 // Disconnect from the library page. The tokens are deleted here first, so a
-// failed revoke never leaves SavedIn holding credentials. Revoking at Google is
+// failed revoke never leaves RemindIn holding credentials. Revoking at Google is
 // best effort because the requester may be offline; the caller reports which
 // half happened, and existing calendar events are left alone.
 async function disconnectCalendar() {
@@ -682,7 +682,7 @@ async function disconnectCalendar() {
       );
       revoked = response.ok;
     } catch (error) {
-      console.error("SavedIn: could not reach Google to revoke the Calendar token", error);
+      console.error("RemindIn: could not reach Google to revoke the Calendar token", error);
     }
   }
   notifyLibraryUpdated();
@@ -721,7 +721,7 @@ async function refreshAccessToken(refreshToken) {
 }
 
 async function requestGoogleToken(fields) {
-  const response = await fetch(`${SAVEDIN_PROXY_BASE}/auth/google`, {
+  const response = await fetch(`${REMINDIN_PROXY_BASE}/auth/google`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(fields),
@@ -840,7 +840,7 @@ async function deleteCalendarEvent(post, token, retried) {
   if (!post?.calendarEventId) return { ok: true };
   try {
     if (!googleClientReady()) {
-      return { ok: false, error: "Add your Google OAuth client id in manifest.json, then reload SavedIn." };
+      return { ok: false, error: "Add your Google OAuth client id in manifest.json, then reload RemindIn." };
     }
     const auth = token || (await calendarToken(false));
     const response = await fetch(
@@ -856,19 +856,19 @@ async function deleteCalendarEvent(post, token, retried) {
     }
     return { ok: true };
   } catch (error) {
-    console.error("SavedIn: could not remove calendar event", error);
+    console.error("RemindIn: could not remove calendar event", error);
     return { ok: false, error: calendarAuthError(error.message) };
   }
 }
 
 async function migrateLegacyUrns() {
-  const state = await SavedInDB.getSyncState();
+  const state = await RemindInDB.getSyncState();
   if (state.legacyMigrated) return;
 
   const stored = await chrome.storage.local.get("allPostsUrns");
   const urns = Array.isArray(stored.allPostsUrns) ? stored.allPostsUrns : [];
   if (urns.length) {
-    await SavedInDB.upsertPosts(
+    await RemindInDB.upsertPosts(
       urns.map((urn) => ({
         urn,
         url: `https://www.linkedin.com/feed/update/${urn}/`,
@@ -882,5 +882,5 @@ async function migrateLegacyUrns() {
     );
   }
 
-  await SavedInDB.setSyncState({ legacyMigrated: true });
+  await RemindInDB.setSyncState({ legacyMigrated: true });
 }

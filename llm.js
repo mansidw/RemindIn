@@ -1,4 +1,4 @@
-const SavedInLlm = (() => {
+const RemindInLlm = (() => {
   function promptFor(postText, authorName) {
     const today = new Date();
     const month = String(today.getMonth() + 1).padStart(2, "0");
@@ -87,7 +87,7 @@ const SavedInLlm = (() => {
 
   async function googleToken() {
     if (!tokenSource || typeof tokenSource.get !== "function")
-      throw new Error("Reload SavedIn, then try again.");
+      throw new Error("Reload RemindIn, then try again.");
     return tokenSource.get();
   }
 
@@ -98,7 +98,7 @@ const SavedInLlm = (() => {
   }
 
   async function askProxy(token, body) {
-    return fetch(`${SAVEDIN_PROXY_BASE}/api/parse-post`, {
+    return fetch(`${REMINDIN_PROXY_BASE}/api/parse-post`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -131,7 +131,7 @@ const SavedInLlm = (() => {
         throw new Error(
           payload?.error?.message ||
             payload?.error ||
-            "SavedIn could not read this post.",
+            "RemindIn could not read this post.",
         );
       return payload;
     };

@@ -1,4 +1,4 @@
-const SavedInDeadline = (() => {
+const RemindInDeadline = (() => {
   function formatWhen(timestamp) {
     return new Date(timestamp).toLocaleString(undefined, {
       day: "numeric",

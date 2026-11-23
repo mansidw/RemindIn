@@ -98,9 +98,9 @@ refresh();
 refreshAccount();
 
 async function refresh() {
-  state.posts = await SavedInDB.getAllPosts({ includeRemoved: state.showRemoved });
-  state.shelves = await SavedInDB.getShelves();
-  state.sync = await SavedInDB.getSyncState();
+  state.posts = await RemindInDB.getAllPosts({ includeRemoved: state.showRemoved });
+  state.shelves = await RemindInDB.getShelves();
+  state.sync = await RemindInDB.getSyncState();
   render();
 }
 
@@ -134,7 +134,7 @@ async function disconnectCalendar() {
   try {
     response = await chrome.runtime.sendMessage({ action: "disconnectCalendar" });
   } catch (error) {
-    response = { ok: false, error: "SavedIn could not be reached. Try again." };
+    response = { ok: false, error: "RemindIn could not be reached. Try again." };
   }
   button.disabled = false;
   resetDisconnectButton();
@@ -147,8 +147,8 @@ async function disconnectCalendar() {
     return;
   }
   statusEl.textContent = response.revoked
-    ? "Google Calendar disconnected. SavedIn will remind you in this browser instead."
-    : "Google Calendar disconnected here. Your Google Account may still list SavedIn: remove it at myaccount.google.com/permissions.";
+    ? "Google Calendar disconnected. RemindIn will remind you in this browser instead."
+    : "Google Calendar disconnected here. Your Google Account may still list RemindIn: remove it at myaccount.google.com/permissions.";
 }
 
 function resetDisconnectButton() {
@@ -163,13 +163,13 @@ async function downloadExcel() {
   const previous = button.textContent;
   button.textContent = "Preparing…";
   try {
-    const posts = await SavedInDB.getAllPosts({ includeRemoved: true });
+    const posts = await RemindInDB.getAllPosts({ includeRemoved: true });
     if (!posts.length) {
       statusEl.classList.remove("error");
       statusEl.textContent = "No posts to download yet.";
       return;
     }
-    const shelves = await SavedInDB.getShelves();
+    const shelves = await RemindInDB.getShelves();
     const labels = new Map(shelves.map((shelf) => [shelf.id, shelf.name]));
     const rows = [
       [
@@ -196,15 +196,15 @@ async function downloadExcel() {
         labels.get(post.shelfId) || "",
         post.shelfNote || "",
         post.eventLabel || "",
-        post.deadlineAt ? SavedInDeadline.formatDay(post.deadlineAt) : "",
-        post.remindAt ? SavedInDeadline.formatWhen(post.remindAt) : "",
+        post.deadlineAt ? RemindInDeadline.formatDay(post.deadlineAt) : "",
+        post.remindAt ? RemindInDeadline.formatWhen(post.remindAt) : "",
         post.url || "",
         post.capturedAt ? new Date(post.capturedAt).toLocaleString() : "",
         post.removed ? "Yes" : "",
       ]);
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    const bytes = SavedInExcel.build(rows);
+    const bytes = RemindInExcel.build(rows);
     const stamp = new Date().toISOString().slice(0, 10);
     const blob = new Blob([bytes], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -212,7 +212,7 @@ async function downloadExcel() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `savedin-posts-${stamp}.xlsx`;
+    link.download = `remindin-posts-${stamp}.xlsx`;
     link.click();
     URL.revokeObjectURL(url);
     statusEl.classList.remove("error");
@@ -527,7 +527,7 @@ function fillShelfSelect(selectedId) {
 
 function fillBookDeadline(post) {
   clearBookDeadline = false;
-  const closed = SavedInDeadline.isClosed(post);
+  const closed = RemindInDeadline.isClosed(post);
   const hasDeadline = Boolean(post.deadlineKind || post.deadlineAt);
   const fields = document.getElementById("bookDeadlineFields");
   const reminded = document.getElementById("bookReminded");
@@ -535,15 +535,15 @@ function fillBookDeadline(post) {
   fields.hidden = closed || !hasDeadline;
   reminded.hidden = !closed;
   if (closed) {
-    const line = SavedInDeadline.summary(post);
+    const line = RemindInDeadline.summary(post);
     reminded.textContent = line ? `Reminded · ${line}` : "Reminded";
     return;
   }
-  document.getElementById("bookDeadlineSummary").textContent = SavedInDeadline.summary(post);
+  document.getElementById("bookDeadlineSummary").textContent = RemindInDeadline.summary(post);
 }
 
 function bookDeadlinePayload(post) {
-  if (SavedInDeadline.isClosed(post)) return undefined;
+  if (RemindInDeadline.isClosed(post)) return undefined;
   return clearBookDeadline ? null : undefined;
 }
 
@@ -578,13 +578,13 @@ async function saveBookFiling(event) {
     const reminder = result.reminder;
     if (reminder?.channel === "browser") {
       statusEl.classList.remove("error");
-      const when = reminder.remindAt ? SavedInDeadline.formatWhen(reminder.remindAt) : "";
+      const when = reminder.remindAt ? RemindInDeadline.formatWhen(reminder.remindAt) : "";
       statusEl.textContent = when
-        ? `Google Calendar was not connected, so SavedIn will remind you here for ${when}.`
-        : "Google Calendar was not connected, so SavedIn will remind you here.";
+        ? `Google Calendar was not connected, so RemindIn will remind you here for ${when}.`
+        : "Google Calendar was not connected, so RemindIn will remind you here.";
     } else if (reminder?.calendar) {
       statusEl.classList.remove("error");
-      const when = reminder.remindAt ? SavedInDeadline.formatWhen(reminder.remindAt) : "";
+      const when = reminder.remindAt ? RemindInDeadline.formatWhen(reminder.remindAt) : "";
       statusEl.textContent = when
         ? `It's on your Google Calendar for ${when}.`
         : "It's on your Google Calendar.";
@@ -598,7 +598,7 @@ async function saveBookFiling(event) {
 }
 
 function filePost(payload) {
-  if (!chrome?.runtime?.id) return SavedInDB.shelvePost(payload).then((shelf) => ({ ok: true, shelf }));
+  if (!chrome?.runtime?.id) return RemindInDB.shelvePost(payload).then((shelf) => ({ ok: true, shelf }));
   return new Promise((resolve, reject) => {
     chrome.runtime.sendMessage({ action: "shelvePost", ...payload }, (response) => {
       if (chrome.runtime.lastError || !response?.ok) {
@@ -635,8 +635,8 @@ async function saveShelfEditor(event) {
   const name = document.getElementById("shelfNameInput").value.trim();
   const description = document.getElementById("shelfAboutInput").value.trim();
   if (!name) return;
-  if (editingShelfId) await SavedInDB.updateShelf(editingShelfId, { name, description });
-  else await SavedInDB.createShelf({ name, description });
+  if (editingShelfId) await RemindInDB.updateShelf(editingShelfId, { name, description });
+  else await RemindInDB.createShelf({ name, description });
   closeShelfEditor();
   await refresh();
 }
@@ -649,7 +649,7 @@ async function confirmDeleteShelf() {
     button.textContent = "Confirm delete";
     return;
   }
-  await SavedInDB.deleteShelf(editingShelfId);
+  await RemindInDB.deleteShelf(editingShelfId);
   closeShelfEditor();
   await refresh();
 }
@@ -728,8 +728,8 @@ function postCard(post) {
   if (post.deadlineKind || post.deadlineAt) {
     const meta = document.createElement("div");
     meta.className = "meta";
-    const line = SavedInDeadline.summary(post);
-    meta.textContent = SavedInDeadline.isClosed(post) ? `Reminded · ${line}` : line;
+    const line = RemindInDeadline.summary(post);
+    meta.textContent = RemindInDeadline.isClosed(post) ? `Reminded · ${line}` : line;
     foot.appendChild(meta);
   }
 

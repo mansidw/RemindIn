@@ -1,5 +1,5 @@
-if (!window.__savedInShelfListener) {
-  window.__savedInShelfListener = true;
+if (!window.__remindInShelfListener) {
+  window.__remindInShelfListener = true;
   document.addEventListener("click", onPossibleSave, true);
 }
 
@@ -29,7 +29,7 @@ document.addEventListener(
 
 function onPossibleSave(event) {
   if (promptOpen) return;
-  if (event.target.closest?.("#savedin-shelf-root")) return;
+  if (event.target.closest?.("#remindin-shelf-root")) return;
   const control = event.target.closest?.(
     "button, [role='menuitem'], [role='button'], .artdeco-dropdown__item"
   );
@@ -38,7 +38,7 @@ function onPossibleSave(event) {
 
   const card = resolvePostCard(control);
   if (!card) {
-    showShelfToast("SavedIn could not read this post.");
+    showShelfToast("RemindIn could not read this post.");
     return;
   }
 
@@ -47,7 +47,7 @@ function onPossibleSave(event) {
   window.setTimeout(() => {
     const post = readPostCard(card);
     if (!post?.urn) {
-      showShelfToast("SavedIn could not read this post.");
+      showShelfToast("RemindIn could not read this post.");
       return;
     }
     openShelfPrompt(post).catch(() => {
@@ -405,7 +405,7 @@ function cleanPostText(value) {
 async function openShelfPrompt(post) {
   promptOpen = true;
   const root = document.createElement("div");
-  root.id = "savedin-shelf-root";
+  root.id = "remindin-shelf-root";
   document.body.appendChild(root);
 
   const response = await sendMessage({ action: "getShelves" });
@@ -428,7 +428,7 @@ async function openShelfPrompt(post) {
     if (remindWithoutLabel) {
       showShelfToast(
         draft.reminder?.channel === "browser"
-          ? `SavedIn will remind you here. It's under ${calendarShelf(draft.reminder)}.`
+          ? `RemindIn will remind you here. It's under ${calendarShelf(draft.reminder)}.`
           : `It's on your Google Calendar, under ${calendarShelf(draft.reminder)}.`
       );
     }
@@ -443,7 +443,7 @@ async function openShelfPrompt(post) {
 
     if (shelves.length) {
       const list = document.createElement("div");
-      list.className = "savedin-shelf-choices";
+      list.className = "remindin-shelf-choices";
       shelves.forEach((shelf) => {
         const button = document.createElement("button");
         button.type = "button";
@@ -463,7 +463,7 @@ async function openShelfPrompt(post) {
 
     const create = document.createElement("button");
     create.type = "button";
-    create.className = "savedin-text-btn";
+    create.className = "remindin-text-btn";
     create.textContent = "Create a new label";
     create.addEventListener("click", () => {
       renderCreate();
@@ -475,22 +475,22 @@ async function openShelfPrompt(post) {
 
   function deadlineControl() {
     const wrap = document.createElement("div");
-    wrap.className = "savedin-deadline";
+    wrap.className = "remindin-deadline";
     const toggle = document.createElement("button");
     toggle.type = "button";
-    toggle.className = "savedin-text-btn";
+    toggle.className = "remindin-text-btn";
     toggle.textContent = draft.deadline
       ? reminderButtonLabel(draft.reminder)
       : "Add to calendar";
     const status = el("p", draft.deadline ? calendarStatus(draft.deadline, draft.reminder) : "");
-    status.className = draft.deadline ? "savedin-deadline-note" : "savedin-deadline-error";
+    status.className = draft.deadline ? "remindin-deadline-note" : "remindin-deadline-error";
     toggle.addEventListener("click", async () => {
       if (draft.deadline) {
         toggle.disabled = true;
         const cleared = await sendMessage({ action: "clearReminder", urn: post.urn });
         toggle.disabled = false;
         if (!cleared?.ok) {
-          status.className = "savedin-deadline-error";
+          status.className = "remindin-deadline-error";
           status.textContent =
             cleared?.error ||
             (draft.reminder?.channel === "browser"
@@ -502,13 +502,13 @@ async function openShelfPrompt(post) {
         draft.reminder = null;
         deadlineTouched = true;
         toggle.textContent = "Add to calendar";
-        status.className = "savedin-deadline-error";
+        status.className = "remindin-deadline-error";
         status.textContent = "";
         return;
       }
       toggle.disabled = true;
       toggle.textContent = "Connecting Google Calendar…";
-      status.className = "savedin-deadline-error";
+      status.className = "remindin-deadline-error";
       status.textContent = "";
       const connected = await sendMessage({ action: "connectCalendar" });
       if (connected?.stale) {
@@ -518,7 +518,7 @@ async function openShelfPrompt(post) {
         return;
       }
       // Declining Google Calendar must not lose the reminder. Reading the
-      // deadline needs the Google account too, so without it SavedIn sets a
+      // deadline needs the Google account too, so without it RemindIn sets a
       // plain reminder for tomorrow and keeps it in this browser.
       const calendarReady = Boolean(connected?.ok);
       toggle.textContent = calendarReady ? "Reading the post…" : "Setting a reminder…";
@@ -553,7 +553,7 @@ async function openShelfPrompt(post) {
       draft.deadline = { deadlineAt: result.deadlineAt, kind: result.kind, label: result.label };
       draft.reminder = scheduled.reminder;
       toggle.textContent = reminderButtonLabel(draft.reminder);
-      status.className = "savedin-deadline-note";
+      status.className = "remindin-deadline-note";
       status.textContent = calendarStatus(draft.deadline, draft.reminder);
     });
     wrap.append(toggle, status);
@@ -568,14 +568,14 @@ async function openShelfPrompt(post) {
     const name = field("Label name", "Example: Companies to explore");
     const details = field("What is this label for?", "Roles you may want to apply to", true);
     const row = document.createElement("div");
-    row.className = "savedin-shelf-actions";
+    row.className = "remindin-shelf-actions";
     const back = document.createElement("button");
     back.type = "button";
     back.textContent = "Back";
     back.addEventListener("click", () => (shelves.length ? renderChoose() : close()));
     const next = document.createElement("button");
     next.type = "button";
-    next.className = "savedin-primary";
+    next.className = "remindin-primary";
     next.textContent = "Continue";
     next.addEventListener("click", () => {
       const shelfName = name.input.value.trim();
@@ -611,14 +611,14 @@ async function openShelfPrompt(post) {
     const note = field("Your note", "The company name, the diagram, the question to revise…", true);
     note.input.value = draft.note;
     const row = document.createElement("div");
-    row.className = "savedin-shelf-actions";
+    row.className = "remindin-shelf-actions";
     const back = document.createElement("button");
     back.type = "button";
     back.textContent = "Back";
     back.addEventListener("click", () => (draft.newShelf ? renderCreate() : renderChoose()));
     const save = document.createElement("button");
     save.type = "button";
-    save.className = "savedin-primary";
+    save.className = "remindin-primary";
     save.textContent = "Save label";
     save.addEventListener("click", async () => {
       draft.note = note.input.value.trim();
@@ -653,10 +653,10 @@ async function openShelfPrompt(post) {
 }
 
 function calendarWhen(deadline, reminder) {
-  const when = reminder?.remindAt ? SavedInDeadline.formatWhen(reminder.remindAt) : "";
+  const when = reminder?.remindAt ? RemindInDeadline.formatWhen(reminder.remindAt) : "";
   const at = when ? ` for ${when}` : "";
   if (reminder?.channel === "browser") {
-    const lead = "Google Calendar was not connected, so SavedIn will remind you here";
+    const lead = "Google Calendar was not connected, so RemindIn will remind you here";
     if (reminder.fallback && deadline?.deadlineAt) {
       return `That deadline has already passed. ${lead}${at}.`;
     }
@@ -670,7 +670,7 @@ function calendarWhen(deadline, reminder) {
       ? `It's on your Google Calendar for ${when}.`
       : "It's on your Google Calendar.";
   }
-  const line = SavedInDeadline.summary({
+  const line = RemindInDeadline.summary({
     deadlineKind: deadline.kind,
     deadlineAt: deadline.deadlineAt,
   });
@@ -695,11 +695,11 @@ function savedToast(result) {
   const name = result.shelf?.name || "your label";
   const reminder = result.reminder;
   if (reminder?.channel === "browser") {
-    const when = reminder.remindAt ? SavedInDeadline.formatWhen(reminder.remindAt) : "";
-    return `Saved to ${name}. SavedIn will remind you here${when ? ` for ${when}` : ""}.`;
+    const when = reminder.remindAt ? RemindInDeadline.formatWhen(reminder.remindAt) : "";
+    return `Saved to ${name}. RemindIn will remind you here${when ? ` for ${when}` : ""}.`;
   }
   if (reminder?.calendar) {
-    const when = reminder.remindAt ? SavedInDeadline.formatWhen(reminder.remindAt) : "";
+    const when = reminder.remindAt ? RemindInDeadline.formatWhen(reminder.remindAt) : "";
     return `Saved to ${name}. It's on your Google Calendar${when ? ` for ${when}` : ""}.`;
   }
   return `Saved to ${name}.`;
@@ -707,12 +707,12 @@ function savedToast(result) {
 
 function panelShell(onClose) {
   const panel = document.createElement("section");
-  panel.className = "savedin-shelf-panel";
+  panel.className = "remindin-shelf-panel";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Choose a label for this post");
   const close = document.createElement("button");
   close.type = "button";
-  close.className = "savedin-shelf-close";
+  close.className = "remindin-shelf-close";
   close.setAttribute("aria-label", "Close");
   close.textContent = "×";
   close.addEventListener("click", onClose);
@@ -722,7 +722,7 @@ function panelShell(onClose) {
 
 function field(labelText, placeholder, multiline) {
   const wrap = document.createElement("label");
-  wrap.className = "savedin-field";
+  wrap.className = "remindin-field";
   wrap.appendChild(el("span", labelText));
   const input = document.createElement(multiline ? "textarea" : "input");
   if (!multiline) input.type = "text";
@@ -738,9 +738,9 @@ function el(tag, text) {
 }
 
 function showShelfToast(message) {
-  document.getElementById("savedin-shelf-toast")?.remove();
+  document.getElementById("remindin-shelf-toast")?.remove();
   const toast = document.createElement("div");
-  toast.id = "savedin-shelf-toast";
+  toast.id = "remindin-shelf-toast";
   toast.textContent = message;
   document.body.appendChild(toast);
   window.setTimeout(() => toast.remove(), 3200);
@@ -785,7 +785,7 @@ function isDismissControl(menu) {
 
 function feedPostForMenu(menu) {
   if (!(menu instanceof HTMLElement)) return null;
-  if (menu.closest("#savedin-shelf-root") || isShareComposer(menu) || isDismissControl(menu)) return null;
+  if (menu.closest("#remindin-shelf-root") || isShareComposer(menu) || isDismissControl(menu)) return null;
   const card = menu.closest(POST_ROOT) || findPostCard(menu) || cardAround(menu);
   if (!card || card === document.body || isShareComposer(card)) return null;
   if (card.matches?.("main, [role='main']")) return null;
@@ -794,7 +794,7 @@ function feedPostForMenu(menu) {
 
 function watchFeedCalendar() {
   const scan = () => {
-    document.querySelectorAll(".savedin-calendar-btn").forEach((button) => {
+    document.querySelectorAll(".remindin-calendar-btn").forEach((button) => {
       const menu = button.nextElementSibling;
       if (menu && feedPostForMenu(menu)) return;
       if (!feedPostForMenu(button)) button.remove();
@@ -802,10 +802,10 @@ function watchFeedCalendar() {
     document.querySelectorAll(POST_MENU).forEach((menu) => {
       if (!menu.offsetParent && !menu.getClientRects().length) return;
       const card = feedPostForMenu(menu);
-      if (!card || card.querySelector(".savedin-calendar-btn")) return;
+      if (!card || card.querySelector(".remindin-calendar-btn")) return;
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "savedin-calendar-btn";
+      button.className = "remindin-calendar-btn";
       button.textContent = "Add to calendar";
       button.addEventListener("pointerdown", (event) => event.stopPropagation());
       button.addEventListener("click", (event) => {
@@ -844,7 +844,7 @@ async function addPostToCalendar(card, button) {
     button.dataset.busy = "";
     button.disabled = false;
     if (!removing) button.textContent = "Add to calendar";
-    showShelfToast("SavedIn could not read this post.");
+    showShelfToast("RemindIn could not read this post.");
     return;
   }
   if (removing) {
@@ -925,7 +925,7 @@ if (chrome?.runtime?.id) {
 }
 
 const PAGE_RELOAD_HINT =
-  "SavedIn could not be reached from this tab, probably because it was reloaded. Refresh this LinkedIn tab, then try again.";
+  "RemindIn could not be reached from this tab, probably because it was reloaded. Refresh this LinkedIn tab, then try again.";
 
 // A tab left open across an extension reload keeps its old script, and every
 // message from it goes nowhere. Chrome answers with nothing at all, which used

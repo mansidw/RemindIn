@@ -1,4 +1,4 @@
-#savedin-panel {
+#remindin-panel {
   position: fixed;
   right: 16px;
   bottom: 16px;
@@ -12,47 +12,47 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
 }
 
-.savedin-panel-title {
+.remindin-panel-title {
   font-size: 13px;
   font-weight: 700;
-  color: #0a66c2;
+  color: #0b2239;
   margin-bottom: 6px;
 }
 
-.savedin-panel-status {
+.remindin-panel-status {
   font-size: 14px;
   line-height: 1.4;
   margin-bottom: 6px;
 }
 
-.savedin-panel-status.is-error {
+.remindin-panel-status.is-error {
   color: #b42318;
 }
 
-.savedin-panel-count {
+.remindin-panel-count {
   font-size: 18px;
   font-weight: 700;
 }
 
-.savedin-panel-note {
+.remindin-panel-note {
   margin-top: 6px;
   font-size: 12px;
   color: #667085;
 }
 
-.savedin-panel-button {
+.remindin-panel-button {
   margin-top: 10px;
   width: 100%;
   border: 0;
   border-radius: 8px;
   padding: 8px 10px;
-  background: #0a66c2;
+  background: #0b2239;
   color: #ffffff;
   font-weight: 600;
   cursor: pointer;
 }
 
-#savedin-shelf-root {
+#remindin-shelf-root {
   position: fixed;
   inset: 0;
   z-index: 2147483647;
@@ -60,11 +60,11 @@
   align-items: flex-end;
   justify-content: center;
   padding: 24px;
-  background: rgba(16, 32, 51, 0.28);
+  background: rgba(11, 34, 57, 0.34);
   font-family: "Segoe UI", sans-serif;
 }
 
-.savedin-shelf-panel {
+.remindin-shelf-panel {
   position: relative;
   width: min(420px, 100%);
   margin-bottom: 12px;
@@ -72,23 +72,23 @@
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.92);
   color: #1d2226;
-  box-shadow: 0 18px 50px rgba(16, 32, 51, 0.28);
-  animation: savedin-shelf-in 0.28s ease;
+  box-shadow: 0 18px 50px rgba(11, 34, 57, 0.34);
+  animation: remindin-shelf-in 0.28s ease;
 }
 
-.savedin-shelf-panel h2 {
+.remindin-shelf-panel h2 {
   margin: 0 28px 6px 0;
   font-size: 18px;
 }
 
-.savedin-shelf-panel p {
+.remindin-shelf-panel p {
   margin: 0 0 12px;
   color: #5c6770;
   font-size: 13px;
   line-height: 1.45;
 }
 
-.savedin-shelf-close {
+.remindin-shelf-close {
   position: absolute;
   top: 10px;
   right: 10px;
@@ -101,16 +101,16 @@
   cursor: pointer;
 }
 
-.savedin-shelf-choices {
+.remindin-shelf-choices {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin-bottom: 10px;
 }
 
-.savedin-shelf-choices button,
-.savedin-shelf-actions button,
-.savedin-text-btn {
+.remindin-shelf-choices button,
+.remindin-shelf-actions button,
+.remindin-text-btn {
   border: 1px solid #d8dee6;
   background: #fff;
   border-radius: 10px;
@@ -120,29 +120,29 @@
   cursor: pointer;
 }
 
-.savedin-shelf-choices button.is-selected,
-.savedin-primary {
-  background: #0a66c2 !important;
-  border-color: #0a66c2 !important;
+.remindin-shelf-choices button.is-selected,
+.remindin-primary {
+  background: #0b2239 !important;
+  border-color: #0b2239 !important;
   color: #fff !important;
   font-weight: 650;
 }
 
-.savedin-text-btn {
+.remindin-text-btn {
   width: 100%;
   background: transparent;
   border-style: dashed;
 }
 
-.savedin-field {
+.remindin-field {
   display: block;
   margin-bottom: 10px;
   font-size: 12px;
   font-weight: 650;
 }
 
-.savedin-field input,
-.savedin-field textarea {
+.remindin-field input,
+.remindin-field textarea {
   display: block;
   width: 100%;
   margin-top: 6px;
@@ -154,38 +154,38 @@
   font-weight: 400;
 }
 
-.savedin-field textarea {
+.remindin-field textarea {
   min-height: 84px;
   resize: vertical;
 }
 
-.savedin-shelf-actions {
+.remindin-shelf-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.savedin-deadline {
+.remindin-deadline {
   margin-top: 10px;
 }
 
-.savedin-deadline-error,
-.savedin-deadline-note {
+.remindin-deadline-error,
+.remindin-deadline-note {
   min-height: 0;
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
 }
 
-.savedin-deadline-error {
+.remindin-deadline-error {
   color: #b42318;
 }
 
-.savedin-deadline-note {
+.remindin-deadline-note {
   color: #1d2226;
 }
 
-.savedin-calendar-btn {
+.remindin-calendar-btn {
   display: inline-flex !important;
   flex: 0 0 auto !important;
   align-items: center;
@@ -194,11 +194,11 @@
   height: auto !important;
   align-self: center;
   margin: 10px 8px 0 0 !important;
-  border: 1px solid #0a66c2 !important;
+  border: 1px solid #0b2239 !important;
   border-radius: 16px !important;
   padding: 4px 10px !important;
   background: #ffffff !important;
-  color: #0a66c2 !important;
+  color: #0b2239 !important;
   font: 600 12px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
   cursor: pointer;
   position: relative;
@@ -206,16 +206,28 @@
   overflow: visible !important;
 }
 
-.savedin-calendar-btn:hover {
-  background: rgba(10, 102, 194, 0.08);
+/* Amber calendar chip: marks the control as RemindIn's, not LinkedIn's own
+   button, without shouting inside the feed. */
+.remindin-calendar-btn::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: #f5a524;
+  box-shadow: inset 0 3px 0 #0b2239;
 }
 
-.savedin-calendar-btn:disabled {
+.remindin-calendar-btn:hover {
+  background: rgba(245, 165, 36, 0.18) !important;
+}
+
+.remindin-calendar-btn:disabled {
   cursor: default;
   opacity: 0.7;
 }
 
-#savedin-shelf-toast {
+#remindin-shelf-toast {
   position: fixed;
   left: 50%;
   bottom: 24px;
@@ -223,12 +235,12 @@
   z-index: 2147483647;
   padding: 10px 14px;
   border-radius: 999px;
-  background: #102033;
+  background: #0b2239;
   color: #fff;
   font: 13px "Segoe UI", sans-serif;
 }
 
-@keyframes savedin-shelf-in {
+@keyframes remindin-shelf-in {
   from {
     opacity: 0;
     transform: translateY(16px) scale(0.98);

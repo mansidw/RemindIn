@@ -2,9 +2,11 @@
   color-scheme: light;
   --ink: #1d2226;
   --muted: #5e6a75;
-  --line: #d6e4f0;
-  --blue: #0a66c2;
-  --paper: #f4f9fd;
+  --line: #e3e8ee;
+  --accent: #0b2239;
+  --accent-deep: #081a2b;
+  --signal: #f5a524;
+  --paper: #f7f9fb;
 }
 
 * {
@@ -20,7 +22,7 @@ body {
 }
 
 a {
-  color: var(--blue);
+  color: var(--accent);
   font-weight: 700;
   text-decoration: none;
 }
@@ -45,7 +47,7 @@ header {
 
 .wordmark {
   margin: 0;
-  color: var(--blue);
+  color: var(--accent);
   font-size: clamp(48px, 8vw, 84px);
   font-weight: 650;
   letter-spacing: -0.05em;
@@ -67,25 +69,25 @@ nav {
 nav a {
   border-radius: 999px;
   padding: 8px 14px;
-  box-shadow: inset 0 0 0 1.5px var(--blue);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   text-decoration: none;
   font-size: 14px;
 }
 
 nav a:hover {
-  background: #e8f3fc;
+  background: #eef2f6;
   text-decoration: none;
 }
 
 nav a[aria-current="page"] {
-  background: var(--blue);
+  background: var(--accent);
   color: #ffffff;
   box-shadow: none;
 }
 
 h1 {
   margin: 28px 0 0;
-  color: var(--blue);
+  color: var(--accent);
   font-size: clamp(40px, 6vw, 64px);
   font-weight: 650;
   letter-spacing: -0.05em;
@@ -114,28 +116,28 @@ h1 {
 }
 
 .actions a.primary {
-  background: var(--blue);
+  background: var(--accent);
   color: #ffffff;
 }
 
 .actions a.primary:hover {
-  background: #004182;
+  background: var(--accent-deep);
   text-decoration: none;
 }
 
 .actions a.quiet {
-  box-shadow: inset 0 0 0 1.5px var(--blue);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 .actions a.quiet:hover {
-  background: #e8f3fc;
+  background: #eef2f6;
   text-decoration: none;
 }
 
 section {
   margin-top: 48px;
   padding-top: 22px;
-  border-top: 3px solid var(--blue);
+  border-top: 3px solid var(--signal);
 }
 
 h2 {

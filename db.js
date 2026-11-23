@@ -1,16 +1,22 @@
 // IndexedDB lives on the extension origin. The content script must not
 // write here directly: its storage APIs belong to linkedin.com.
 
-const SAVEDIN_DB_NAME = "savedin";
-const SAVEDIN_DB_VERSION = 2;
+const REMINDIN_DB_NAME = "remindin";
+const REMINDIN_DB_VERSION = 2;
 
-const SavedInDB = (() => {
+// The library lived under these names before the 1.4.0 rename ("savekaro" was
+// the first release, "savedin" is 1.3.0 and earlier). They are frozen strings:
+// renaming one here would make an upgrade look like data loss. Oldest first, so
+// the newest previous library wins when two of them exist.
+const PREVIOUS_DB_NAMES = ["savekaro", "savedin"];
+
+const RemindInDB = (() => {
   let dbPromise = null;
 
   function openDb() {
     if (!dbPromise) {
       dbPromise = new Promise((resolve, reject) => {
-        const request = indexedDB.open(SAVEDIN_DB_NAME, SAVEDIN_DB_VERSION);
+        const request = indexedDB.open(REMINDIN_DB_NAME, REMINDIN_DB_VERSION);
 
         request.onupgradeneeded = () => {
           const db = request.result;
@@ -48,15 +54,17 @@ const SavedInDB = (() => {
   }
 
   function copyPreviousLibrary(db) {
-    return requestToPromise(db.transaction("posts", "readonly").objectStore("posts").count()).then((count) => {
-      if (count) return null;
-      return new Promise((resolve) => {
-        const request = indexedDB.open("savekaro");
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => resolve(null);
-      });
-    }).then(async (previous) => {
-      if (!previous) return;
+    return requestToPromise(db.transaction("posts", "readonly").objectStore("posts").count())
+      .then((count) => (count ? null : copyFromPreviousDatabases(db)))
+      .then(() => undefined);
+  }
+
+  async function copyFromPreviousDatabases(db) {
+    const existing = await existingDatabaseNames();
+    for (const name of PREVIOUS_DB_NAMES) {
+      if (existing && !existing.includes(name)) continue;
+      const previous = await openPreviousDatabase(name);
+      if (!previous) continue;
       try {
         for (const storeName of ["posts", "shelves", "syncState"]) {
           if (!previous.objectStoreNames.contains(storeName)) continue;
@@ -69,6 +77,31 @@ const SavedInDB = (() => {
       } finally {
         previous.close();
       }
+    }
+  }
+
+  // indexedDB.databases() is the cheap way to skip names that were never used;
+  // without it every upgrade would create empty leftover databases.
+  function existingDatabaseNames() {
+    if (typeof indexedDB.databases !== "function") return Promise.resolve(null);
+    return indexedDB
+      .databases()
+      .then((list) => list.map((entry) => entry.name))
+      .catch(() => null);
+  }
+
+  function openPreviousDatabase(name) {
+    return new Promise((resolve) => {
+      let request;
+      try {
+        request = indexedDB.open(name);
+      } catch {
+        resolve(null);
+        return;
+      }
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+      request.onblocked = () => resolve(null);
     });
   }
 
@@ -301,7 +334,7 @@ const SavedInDB = (() => {
     const shelfName = cleanText(name).replace(/\s+/g, " ");
     const existing = (await getShelves()).find((shelf) => shelf.name.toLowerCase() === shelfName.toLowerCase());
     if (existing) return existing;
-    return createShelf({ name: shelfName, description, hue: 207 });
+    return createShelf({ name: shelfName, description, hue: 35 });
   }
 
   async function createShelf({ name, description, hue }) {
