@@ -6,8 +6,9 @@
     <title>RemindIn</title>
     <meta
       name="description"
-      content="RemindIn is a Chrome extension that keeps LinkedIn posts in this browser and adds a reminder to Google Calendar."
+      content="RemindIn is a Chrome extension that saves LinkedIn posts about jobs, hackathons, and competitions in your browser and reminds you before their deadlines, on Google Calendar or as a Chrome notification."
     />
+    <link rel="canonical" href="https://savedit.cyou/" />
     <link rel="icon" href="images/remindin_icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -20,7 +21,7 @@
   <body>
     <div class="wrap">
       <header>
-        <p class="wordmark"><a href="./">RemindIn</a></p>
+        <h1 class="wordmark"><a href="./">RemindIn</a></h1>
         <nav aria-label="Site">
           <a href="./" aria-current="page">Home</a>
           <a href="privacy/">Privacy</a>
@@ -28,17 +29,54 @@
         </nav>
       </header>
 
-      <h1>Posts you meant to come back to.</h1>
+      <p class="hero">Posts you meant to come back to.</p>
       <p class="lead">
-        RemindIn is a Chrome extension. It keeps LinkedIn posts in this browser,
-        lets you file them under labels, and adds a reminder to your Google
-        Calendar, or keeps the reminder in this browser if you do not connect
-        one.
+        RemindIn is a Chrome extension for LinkedIn. It saves the posts you want
+        to return to — a job opening, a hackathon, a competition — files them
+        under labels inside your own browser, and reminds you before their
+        deadlines, either on Google Calendar or as a Chrome notification.
+      </p>
+      <p class="lead">
+        Nothing here asks you to sign in. RemindIn has no account and no
+        dashboard: this page is public, and the library the extension keeps
+        stays on the computer you installed it on.
       </p>
       <div class="actions">
         <a class="primary" href="privacy/">Privacy policy</a>
         <a class="quiet" href="terms/">Terms of service</a>
       </div>
+
+      <section>
+        <h2>What RemindIn is for</h2>
+        <p>
+          You read a post about a role, a hackathon, or a competition, mean to
+          come back to it, and lose it in the feed. RemindIn keeps those posts
+          where you can find them again and puts the deadline in front of you
+          before it passes.
+        </p>
+        <ul>
+          <li>
+            <strong>Who it is for:</strong> people who follow hiring and event
+            posts on LinkedIn and apply or register before a closing date.
+          </li>
+          <li>
+            <strong>What it does:</strong> saves the post, its author, and its
+            link, files it under a label you choose, searches the library,
+            exports it to Excel, and sets a reminder as a Google Calendar event
+            or a notification from this browser.
+          </li>
+          <li>
+            <strong>What it does not do:</strong> it does not post, like,
+            comment, follow, or message on your behalf, it does not read your
+            connections or your messages, and it does not upload your library to
+            a server of ours.
+          </li>
+          <li>
+            <strong>Where it runs:</strong> in Chrome, on linkedin.com, after you
+            install it from the Chrome Web Store.
+          </li>
+        </ul>
+      </section>
 
       <section>
         <h2>In this browser</h2>
@@ -80,9 +118,37 @@
         </p>
       </section>
 
+      <section>
+        <h2>Google APIs and AI</h2>
+        <p>
+          RemindIn asks Google for one permission only,
+          <code>https://www.googleapis.com/auth/calendar.events</code>, and uses
+          Google APIs only to create and delete the calendar event you asked
+          for, and to confirm that you approved RemindIn before a post is read.
+        </p>
+        <p>
+          RemindIn does not generate images or video. It does not create or
+          distribute AI-generated non-consensual intimate imagery, it does not
+          use Google APIs for that purpose, and it does not use Google user data
+          to train or improve AI models. The only automated reading it performs
+          is on the text of a LinkedIn post you chose to save, which goes to
+          Groq to suggest an event title and deadline; that text comes from
+          LinkedIn, not from Google.
+        </p>
+        <p>
+          RemindIn is an independent project. It is not affiliated with,
+          endorsed by, or sponsored by Google or LinkedIn. What is stored, for
+          how long, and how to delete it is set out in the
+          <a href="privacy/">privacy policy</a>.
+        </p>
+      </section>
+
       <footer>
         <p>
-          Questions: <a href="mailto:dwivedimav@gmail.com">dwivedimav@gmail.com</a>
+          RemindIn, savedit.cyou ·
+          <a href="privacy/">Privacy policy</a> ·
+          <a href="terms/">Terms of service</a> ·
+          <a href="mailto:dwivedimav@gmail.com">dwivedimav@gmail.com</a>
         </p>
       </footer>
     </div>

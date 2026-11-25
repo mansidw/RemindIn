@@ -102,6 +102,16 @@ h1 {
   line-height: 1.5;
 }
 
+.hero {
+  max-width: 42rem;
+  margin: 28px 0 0;
+  color: var(--accent);
+  font-size: clamp(40px, 6vw, 64px);
+  font-weight: 650;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
