@@ -35,11 +35,18 @@ const RemindInDeadline = (() => {
     return label;
   }
 
+  const DAY = 24 * 60 * 60 * 1000;
+
+  // A reminder exists to leave time to act, so the event sits one day before
+  // the deadline instead of on it. A deadline less than a day away cannot move
+  // earlier than now, so that one keeps the deadline itself. With no date, or a
+  // date that has already passed, the reminder is 24 hours from now, as before.
   function eventTime(deadlineAt, now = Date.now()) {
     if (typeof deadlineAt === "number" && deadlineAt > now) {
-      return { at: deadlineAt, fallback: false };
+      const dayBefore = deadlineAt - DAY;
+      return { at: dayBefore > now ? dayBefore : deadlineAt, fallback: false };
     }
-    return { at: now + 24 * 60 * 60 * 1000, fallback: true };
+    return { at: now + DAY, fallback: true };
   }
 
   return { formatWhen, formatDay, isClosed, kindLabel, summary, eventTime };

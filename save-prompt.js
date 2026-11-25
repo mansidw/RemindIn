@@ -783,12 +783,29 @@ function isDismissControl(menu) {
   return /dismiss|close|hide post/i.test(label);
 }
 
+// The library's "Open on LinkedIn" link opens a post permalink, which shows
+// one post with the same ··· control menu as a feed card. That page is for
+// reading one post, not the feed, so it gets no Add to calendar button.
+// LinkedIn changes pages without a reload, so this is re-checked on every scan:
+// the button is removed when a permalink opens and comes back on the feed.
+const SINGLE_POST_PATH = /^\/(?:feed\/update|posts)\//i;
+
+function onSinglePostPage() {
+  return SINGLE_POST_PATH.test(window.location.pathname);
+}
+
 function feedPostForMenu(menu) {
   if (!(menu instanceof HTMLElement)) return null;
   if (menu.closest("#remindin-shelf-root") || isShareComposer(menu) || isDismissControl(menu)) return null;
+  if (onSinglePostPage()) return null;
   const card = menu.closest(POST_ROOT) || findPostCard(menu) || cardAround(menu);
   if (!card || card === document.body || isShareComposer(card)) return null;
   if (card.matches?.("main, [role='main']")) return null;
+  // A post card never wraps the page. A global More or overflow control in the
+  // ribbon resolves to the wrapper around <main> instead, because that wrapper
+  // also holds the post links, and the button used to land in the ribbon. Skip
+  // anything that wraps the page so only a control inside a post gets a button.
+  if (card.querySelector?.("main, [role='main']")) return null;
   return card;
 }
 

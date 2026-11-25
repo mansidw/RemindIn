@@ -571,14 +571,22 @@ function calendarTitle(post) {
   return topic || "Revisit this post";
 }
 
+function calendarWhenLine(post, start) {
+  if (!post.deadlineAt) return "";
+  const deadline = RemindInDeadline.formatDay(post.deadlineAt);
+  // The reminder is a day early while the deadline is still ahead. A date that
+  // has already passed keeps the 24 hour fallback, and a deadline closer than a
+  // day keeps the deadline itself; both start on or after the deadline.
+  if (start < post.deadlineAt) return `Deadline ${deadline}. This reminder is a day before it.`;
+  if (start > post.deadlineAt) {
+    return `The deadline in the post (${deadline}) has passed. This reminder is 24 hours after you added it.`;
+  }
+  return `Deadline ${deadline}`;
+}
+
 function calendarEventBody(post) {
   const start = post.remindAt;
-  const onDeadline = post.deadlineAt && start === post.deadlineAt;
-  const whenLine = onDeadline
-    ? `Deadline ${RemindInDeadline.formatDay(post.deadlineAt)}`
-    : post.deadlineAt
-      ? `The deadline in the post (${RemindInDeadline.formatDay(post.deadlineAt)}) has passed. This reminder is 24 hours after you added it.`
-      : "";
+  const whenLine = calendarWhenLine(post, start);
   return {
     summary: calendarTitle(post),
     description: [
