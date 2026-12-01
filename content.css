@@ -185,6 +185,9 @@
   color: #1d2226;
 }
 
+/* Solid black pill: the feed is full of grey icons and white cards, so a filled
+   button is the only shape that reads as something to press. The faint inset
+   ring keeps the edge visible when LinkedIn is in its dark theme. */
 .remindin-calendar-btn {
   display: inline-flex !important;
   flex: 0 0 auto !important;
@@ -194,37 +197,57 @@
   height: auto !important;
   align-self: center;
   margin: 10px 8px 0 0 !important;
-  border: 1px solid #0b2239 !important;
+  border: 1px solid #111111 !important;
   border-radius: 16px !important;
-  padding: 4px 10px !important;
-  background: #ffffff !important;
-  color: #0b2239 !important;
+  padding: 5px 11px !important;
+  background: #111111 !important;
+  color: #ffffff !important;
   font: 600 12px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14);
   cursor: pointer;
   position: relative;
   z-index: 3;
   overflow: visible !important;
 }
 
-/* Amber calendar chip: marks the control as RemindIn's, not LinkedIn's own
-   button, without shouting inside the feed. */
+/* Calendar mark: a filled amber glyph on the black pill. The shape is an SVG
+   mask so the header bar and the two binding tabs stay crisp at 13px — a
+   CSS-only square with a dark stripe on top stopped reading as a calendar once
+   the pill went black. If mask-image is ever unavailable, the same box still
+   paints as a solid amber square, so the mark can never vanish. */
 .remindin-calendar-btn::before {
+  --remindin-calendar-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='4.4' y='.6' width='1.9' height='3.8' rx='.95' fill='%23fff'/%3E%3Crect x='9.7' y='.6' width='1.9' height='3.8' rx='.95' fill='%23fff'/%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M4.2 3H11.8A2.2 2.2 0 0 1 14 5.2V12.3A2.2 2.2 0 0 1 11.8 14.5H4.2A2.2 2.2 0 0 1 2 12.3V5.2A2.2 2.2 0 0 1 4.2 3ZM3.4 6.4H12.6V7.7H3.4Z'/%3E%3C/svg%3E");
   content: "";
-  width: 11px;
-  height: 11px;
-  margin-right: 6px;
-  border-radius: 3px;
-  background: #f5a524;
-  box-shadow: inset 0 3px 0 #0b2239;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-right: 7px;
+  background-color: #f5a524;
+  -webkit-mask-image: var(--remindin-calendar-mark);
+  mask-image: var(--remindin-calendar-mark);
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
 }
 
 .remindin-calendar-btn:hover {
-  background: rgba(245, 165, 36, 0.18) !important;
+  background: #2b3138 !important;
+  border-color: #2b3138 !important;
+}
+
+.remindin-calendar-btn:focus-visible {
+  outline: 2px solid #f5a524;
+  outline-offset: 2px;
 }
 
 .remindin-calendar-btn:disabled {
   cursor: default;
-  opacity: 0.7;
+  opacity: 0.72;
 }
 
 #remindin-shelf-toast {
