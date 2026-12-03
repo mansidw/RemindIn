@@ -12,6 +12,8 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="dashboard.css" />
+    <!-- Loaded in <head> so the saved (or OS) theme paints before first frame. -->
+    <script src="theme.js"></script>
   </head>
   <body>
     <div class="backdrop" aria-hidden="true">
@@ -21,10 +23,46 @@
     </div>
     <header class="topbar">
       <div class="brand">
-        <h1>RemindIn</h1>
+        <h1 class="wordmark" aria-label="RemindIn">Remind<span class="wordmark-mark"><span class="wordmark-in">in</span></span></h1>
         <p id="subtitle">Saved LinkedIn posts stored in this browser.</p>
       </div>
       <div class="topbar-actions">
+        <div class="theme-toggle" role="group" aria-label="Color theme">
+          <button
+            type="button"
+            class="theme-option"
+            data-theme-value="light"
+            aria-label="Light mode"
+            title="Light mode"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="theme-option"
+            data-theme-value="dark"
+            aria-label="Dark mode"
+            title="Dark mode"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+        </div>
+        <button
+          type="button"
+          id="btn-replay-tour"
+          class="tour-replay"
+          aria-label="Start guided tour"
+          title="Quick tour"
+        >
+          ?
+        </button>
         <button
           id="syncBtn"
           type="button"
@@ -152,6 +190,7 @@
     <script src="deadline.js"></script>
     <script src="db.js"></script>
     <script src="excel.js"></script>
+    <script src="tour.js"></script>
     <script src="dashboard.js"></script>
   </body>
 </html>

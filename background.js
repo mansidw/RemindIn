@@ -16,7 +16,13 @@ const SYNC_URL = "https://www.linkedin.com/my-items/saved-posts/?RemindIn_sync=t
 // says where the event came from. Keep it plain ASCII: it is sent to Google.
 const EVENT_ORIGIN = "Added by RemindIn, the Chrome extension that turns a saved LinkedIn post into this calendar reminder.";
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
+  // A fresh install starts with an empty library, which is the one moment the
+  // walkthrough should introduce Fetch all saved posts. An update leaves the
+  // flag untouched so people who already know the flow never see it.
+  if (details.reason === "install") {
+    chrome.storage.local.set({ remindin_tour_done: false });
+  }
   chrome.alarms.create("syncReminder", { periodInMinutes: 60 });
   migrateLegacyUrns().catch((error) => {
     console.error("RemindIn: legacy migration failed", error);

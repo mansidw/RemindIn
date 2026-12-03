@@ -1,16 +1,79 @@
+/* Light is the default and must stay pixel-identical to the original design.
+   The tokens below split the old palette into semantic roles so the dark theme
+   can remap them: --accent is a *fill* (navy buttons, the wordmark badge) while
+   --accent-ink is the *foreground* version of the brand color (headings, links,
+   plain-button text) that has to brighten on a dark page. */
 :root {
   color-scheme: light;
   --ink: #1d2226;
   --muted: #5e6a75;
   --line: #e3e8ee;
+  --line-strong: #c8d6e5;
   /* RemindIn brand: deep navy field, amber signal. Deliberately not LinkedIn
      blue, so the UI and the store icon read as their own product. */
   --accent: #0b2239;
   --accent-deep: #081a2b;
+  --accent-ink: #0b2239;
   --signal: #f5a524;
   --signal-soft: #fdf3e2;
+  --signal-ink: #0b2239;
   --paper: #f7f9fb;
   --panel: #ffffff;
+  --panel-hover: #f7f9fb;
+  --surface-2: #eef2f6;
+  --scrim: #eef2f6;
+  --danger: #b42318;
+  --danger-bg: #fdecea;
+  --warn-ink: #8a4b12;
+  --inverse-bg: #0b2239;
+  --inverse-ink: #ffffff;
+  --field-border: #0b2239;
+  --field-border-focus: #0b2239;
+  --thumb-bg: #ffffff;
+  --thumb-shadow: rgba(11, 34, 57, 0.18);
+  --toggle-icon-active: #0b2239;
+  --shadow-sticky: rgba(16, 32, 51, 0.55);
+  --shadow-card: rgba(11, 34, 57, 0.45);
+  --ring: rgba(245, 165, 36, 0.45);
+  /* Walkthrough: a dark scrim in both themes so the spotlight always reads as a
+     spotlight, plus the amber button's ink, which stays navy on amber. */
+  --tour-backdrop: rgba(8, 26, 43, 0.55);
+  --tour-accent-text: #081a2b;
+  --tour-card-shadow: rgba(11, 34, 57, 0.3);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e7eef6;
+  --muted: #97a6b6;
+  --line: #243140;
+  --line-strong: #37495d;
+  --accent: #1f3d5c;
+  --accent-deep: #2b5279;
+  --accent-ink: #d9e6f5;
+  --signal: #f5a524;
+  --signal-soft: #352a14;
+  --signal-ink: #f3c886;
+  --paper: #0b1118;
+  --panel: #141c26;
+  --panel-hover: #1a2431;
+  --surface-2: #1c2632;
+  --scrim: #0b1118;
+  --danger: #ff9086;
+  --danger-bg: #3a1d1b;
+  --warn-ink: #eab98a;
+  --inverse-bg: #223040;
+  --inverse-ink: #eaf1f8;
+  --field-border: #3c5a78;
+  --field-border-focus: #a9c6e6;
+  --thumb-bg: #2a3947;
+  --thumb-shadow: rgba(0, 0, 0, 0.45);
+  --toggle-icon-active: #eaf2fb;
+  --shadow-sticky: rgba(0, 0, 0, 0.6);
+  --shadow-card: rgba(0, 0, 0, 0.55);
+  --ring: rgba(245, 165, 36, 0.5);
+  --tour-backdrop: rgba(3, 8, 14, 0.72);
+  --tour-card-shadow: rgba(0, 0, 0, 0.6);
 }
 
 * {
@@ -76,7 +139,7 @@ input {
    padded, separated header instead of colliding with the actions. */
 .topbar.is-stuck {
   border-bottom-color: var(--line);
-  box-shadow: 0 10px 22px -18px rgba(16, 32, 51, 0.55);
+  box-shadow: 0 10px 22px -18px var(--shadow-sticky);
 }
 
 .brand {
@@ -90,11 +153,54 @@ input {
 
 h1 {
   margin: 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: clamp(40px, 5vw, 56px);
-  font-weight: 650;
-  letter-spacing: -0.05em;
+  font-weight: 700;
+  letter-spacing: -0.04em;
   line-height: 0.95;
+}
+
+/* RemindIn wordmark: "Remind" set in the brand navy, then "in" tucked into
+   a navy rounded square with white letters, echoing the LinkedIn badge.
+   overflow:hidden moves the badge's baseline to its bottom edge, so it rests
+   on the text baseline the way the "in" mark does in the logo.
+
+   The square is sized to the cap height (0.78em) and nudged down 0.03em so it
+   straddles the caps evenly instead of riding up above them: measured against
+   the rendered wordmark, that leaves it ~0.02em proud at the top and bottom,
+   which reads as "inline" rather than superscript. */
+.wordmark-mark {
+  position: relative;
+  top: 0.03em;
+  display: inline-block;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 0.78em;
+  height: 0.78em;
+  margin-left: 0.1em;
+  border-radius: 0.2em;
+  background: var(--accent);
+  vertical-align: baseline;
+}
+
+/* The "in" is centred with flexbox rather than line-height, so it stays put
+   whatever the font's ascent/descent metrics are. 0.58em keeps the letters
+   comfortably smaller than the word's x-height; letter-spacing:0 drops the
+   heading's -0.04em tracking, which was cramping the pair. */
+.wordmark-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 0.58em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  /* The "i"/"n" side bearings leave the ink a hair right of centre; pull it
+     back so the letters read as centred in the square. */
+  transform: translateX(-0.01em);
 }
 
 #subtitle {
@@ -107,13 +213,86 @@ h1 {
 
 .topbar-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   margin-left: auto;
   padding-bottom: 4px;
 }
 
+/* The "?" sits beside the theme switch and opens the walkthrough again. Same
+   ring as Sync recent, but square-ish and small so it reads as a helper. */
+.tour-replay {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+
 .topbar-actions button {
   white-space: nowrap;
+}
+
+/* Theme switch: a sun/moon pill. A thumb slides beneath the active choice, so
+   the sun reads as light and the moon reads as dark without any label. */
+.theme-toggle {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.theme-toggle::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--thumb-bg);
+  box-shadow: 0 1px 3px var(--thumb-shadow);
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme="dark"] .theme-toggle::before {
+  transform: translateX(34px);
+}
+
+.theme-toggle .theme-option,
+.theme-toggle .theme-option:hover,
+.theme-toggle .theme-option:active {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  color: var(--muted);
+  transition: color 0.2s ease;
+}
+
+.theme-toggle .theme-option svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Highlight the active icon straight from the html attribute, so the correct
+   side lights up before any script wires up (aria-pressed is set later). */
+:root[data-theme="light"] .theme-option[data-theme-value="light"],
+:root[data-theme="dark"] .theme-option[data-theme-value="dark"] {
+  color: var(--toggle-icon-active);
 }
 
 .tip {
@@ -129,8 +308,8 @@ h1 {
   width: 240px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #0b2239;
-  color: #ffffff;
+  background: var(--inverse-bg);
+  color: var(--inverse-ink);
   font-size: 13px;
   font-weight: 500;
   letter-spacing: 0;
@@ -153,7 +332,7 @@ h1 {
 button {
   border: 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-ink);
   border-radius: 999px;
   padding: 10px 16px;
   font-weight: 700;
@@ -162,7 +341,7 @@ button {
 }
 
 button:hover {
-  background: #eef2f6;
+  background: var(--surface-2);
 }
 
 button:active {
@@ -180,8 +359,37 @@ button.primary:hover,
   color: #ffffff;
 }
 
-.topbar button:not(.primary) {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
+/* Direct children only, so the inset ring does not leak onto the icon buttons
+   inside the theme switch. */
+.topbar-actions > button:not(.primary) {
+  box-shadow: inset 0 0 0 1.5px var(--accent-ink);
+}
+
+/* First-run guardrail: the full fetch pulses while the library is empty, and
+   Sync recent waits beside it in a visibly disabled state. */
+.needs-first-fetch {
+  animation: remindin-pulse 2s ease-out infinite;
+}
+
+@keyframes remindin-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 165, 36, 0.65);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(245, 165, 36, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 165, 36, 0);
+  }
+}
+
+#syncBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#syncBtn:disabled:hover {
+  background: transparent;
 }
 
 .status {
@@ -194,12 +402,12 @@ button.primary:hover,
   margin-top: 14px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: #eef2f6;
+  background: var(--surface-2);
 }
 
 .status.error {
-  color: #b42318;
-  background: #fdecea;
+  color: var(--danger);
+  background: var(--danger-bg);
 }
 
 .account {
@@ -243,8 +451,8 @@ button.primary:hover,
   width: min(420px, calc(100% - 48px));
   padding: 14px 16px;
   border-radius: 14px;
-  background: #0b2239;
-  color: #ffffff;
+  background: var(--inverse-bg);
+  color: var(--inverse-ink);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.45;
@@ -268,7 +476,7 @@ button.primary:hover,
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: #ffffff;
+  background: var(--panel);
   overflow: hidden;
 }
 
@@ -305,7 +513,7 @@ button.primary:hover,
 .stat strong {
   display: block;
   font-family: "Google Sans", sans-serif;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 28px;
   font-weight: 650;
   letter-spacing: -0.04em;
@@ -352,19 +560,19 @@ button.primary:hover,
 #search {
   width: 100%;
   min-width: 0;
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--field-border);
   border-radius: 999px;
   padding: 12px 18px;
   font: inherit;
   color: var(--ink);
-  background: #ffffff;
+  background: var(--panel);
 }
 
 #search:focus {
   outline: none;
-  background: #ffffff;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(245, 165, 36, 0.45);
+  background: var(--panel);
+  border-color: var(--field-border-focus);
+  box-shadow: 0 0 0 3px var(--ring);
 }
 
 .views {
@@ -372,7 +580,7 @@ button.primary:hover,
   gap: 0;
   padding: 4px;
   border-radius: 999px;
-  background: #eef2f6;
+  background: var(--surface-2);
 }
 
 .views button,
@@ -388,8 +596,8 @@ button.primary:hover,
 
 .views button.active,
 .views button.active:hover {
-  background: #ffffff;
-  color: var(--accent);
+  background: var(--panel);
+  color: var(--accent-ink);
 }
 
 .removed-toggle {
@@ -416,14 +624,14 @@ button.primary:hover,
   min-height: 168px;
   padding: 18px;
   border-radius: 16px;
-  background: #ffffff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-top: 3px solid var(--signal);
   box-shadow: none;
 }
 
 .label-card:hover {
-  background: #f7f9fb;
+  background: var(--panel-hover);
 }
 
 button.label-open,
@@ -495,7 +703,7 @@ button.label-open:active {
 
 .label-bar h2 {
   margin: 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: clamp(28px, 4vw, 40px);
   font-weight: 650;
   letter-spacing: -0.04em;
@@ -565,7 +773,7 @@ button.label-edit:active {
   border-radius: 14px;
   padding: 16px;
   border: 1px solid var(--line);
-  background: #ffffff;
+  background: var(--panel);
   box-shadow: none;
   cursor: pointer;
   animation: rise 0.45s ease both;
@@ -574,9 +782,9 @@ button.label-edit:active {
 }
 
 .post:hover {
-  border-color: #c8d6e5;
-  background: #ffffff;
-  box-shadow: 0 6px 18px -12px rgba(11, 34, 57, 0.45);
+  border-color: var(--line-strong);
+  background: var(--panel);
+  box-shadow: 0 6px 18px -12px var(--shadow-card);
   transform: translateY(-1px);
 }
 
@@ -586,7 +794,7 @@ button.label-edit:active {
 }
 
 .post:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
 }
 
@@ -596,7 +804,7 @@ button.label-edit:active {
   position: absolute;
   top: 15px;
   right: 16px;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 15px;
   font-weight: 700;
   line-height: 1;
@@ -672,7 +880,7 @@ button.label-edit:active {
 .tag {
   font-size: 12px;
   background: var(--signal-soft);
-  color: var(--accent);
+  color: var(--signal-ink);
   border-radius: 999px;
   padding: 2px 8px;
 }
@@ -680,7 +888,7 @@ button.label-edit:active {
 .post a {
   display: inline-block;
   margin-top: 10px;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
@@ -711,6 +919,16 @@ button.label-edit:active {
   color: var(--muted);
   font-size: 18px;
   line-height: 1.45;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.empty .empty-fetch {
+  margin-top: 18px;
+  padding: 11px 20px;
+  font-size: 15px;
 }
 
 @keyframes rise {
@@ -754,7 +972,12 @@ button.label-edit:active {
   font: inherit;
   font-weight: 500;
   color: var(--ink);
-  background: #ffffff;
+  background: var(--panel);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
 }
 
 .book-filing .primary,
@@ -781,14 +1004,14 @@ button.danger-text:active {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #b42318;
+  color: var(--danger);
   box-shadow: none;
   transform: none;
 }
 
 .shelf-warn {
   margin: 12px 0 0;
-  color: #8a4b12;
+  color: var(--warn-ink);
   font-size: 13px;
 }
 
@@ -808,7 +1031,7 @@ button.danger-text:active {
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: #eef2f6;
+  background: var(--scrim);
   box-shadow: none;
 }
 
@@ -821,7 +1044,7 @@ button.danger-text:active {
   overflow: auto;
   padding: 28px 26px 22px;
   border-radius: 18px;
-  background: #ffffff;
+  background: var(--panel);
   border: 0;
   box-shadow: none;
   transform: translate(-50%, -50%);
@@ -835,7 +1058,7 @@ button.danger-text:active {
 
 .book-kicker {
   margin: 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -884,7 +1107,145 @@ button.book-close:active {
   button,
   .post,
   .post::after,
-  .topbar {
+  .topbar,
+  .theme-toggle::before {
     transition: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Guided walkthrough (tour.js): a click blocker, a spotlight ring, and a
+   floating card. Every surface comes from the tokens above, so light and dark
+   are already handled and the tour only adds its dark scrim.
+   --------------------------------------------------------------------------- */
+
+.tour-blocker {
+  position: fixed;
+  inset: 0;
+  z-index: 9996;
+  background: transparent;
+}
+
+/* The sticky topbar owns a z-index, which would trap the raised step-1 button
+   inside it. While the tour runs the header steps aside so that button can sit
+   above .tour-blocker and stay clickable. */
+:root.tour-active .topbar {
+  z-index: auto;
+}
+
+.tour-elevated-target {
+  position: relative;
+  z-index: 9998;
+}
+
+.tour-spotlight {
+  position: fixed;
+  z-index: 9997;
+  /* One enormous shadow is what dims everything outside the ring. */
+  box-shadow: 0 0 0 9999px var(--tour-backdrop);
+  border: 2px solid var(--signal);
+  pointer-events: none;
+  transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease,
+    border-radius 0.22s ease;
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 9999;
+  width: min(320px, calc(100vw - 28px));
+  max-height: calc(100vh - 28px);
+  overflow: auto;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 18px 44px -18px var(--tour-card-shadow);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tour-step-count {
+  margin: 0 0 6px;
+  color: var(--signal-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tour-title {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.tour-body {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tour-nav {
+  display: flex;
+  gap: 6px;
+}
+
+.tour-card .tour-btn-ghost,
+.tour-card .tour-btn-ghost:active {
+  padding: 7px 11px;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tour-card .tour-btn-ghost:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.tour-card .tour-btn-primary,
+.tour-card .tour-btn-primary:hover,
+.tour-card .tour-btn-primary:active {
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: var(--signal);
+  box-shadow: none;
+  color: var(--tour-accent-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tour-card .tour-btn-primary:hover {
+  filter: brightness(1.05);
+}
+
+.tour-card button:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-spotlight {
+    transition: none;
+  }
+
+  /* Keep the "start here" cue without the pulsing ring. */
+  .needs-first-fetch {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--ring);
+  }
+}
+

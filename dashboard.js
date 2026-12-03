@@ -16,6 +16,16 @@ let disconnectTimer = 0;
 let showedSyncSuggestion = false;
 
 const topbarEl = document.querySelector(".topbar");
+const setupBtn = document.getElementById("setupBtn");
+const syncBtn = document.getElementById("syncBtn");
+const replayTourBtn = document.getElementById("btn-replay-tour");
+// Kept in sync with background.js and tour.js: false is written once, by the
+// browser's install event, and means "this person has not seen the walkthrough".
+const TOUR_DONE_KEY = "remindin_tour_done";
+const SYNC_TIP = syncBtn.dataset.tip;
+const SYNC_TIP_GUARDED = "Run 'Fetch all saved posts' first to import your backlog.";
+let tourDone = null;
+let autoTourChecked = false;
 
 function syncTopbarState() {
   topbarEl.classList.toggle("is-stuck", window.scrollY > 4);
@@ -24,12 +34,24 @@ function syncTopbarState() {
 window.addEventListener("scroll", syncTopbarState, { passive: true });
 syncTopbarState();
 
-document.getElementById("setupBtn").addEventListener("click", () => {
+function startFullFetch() {
   chrome.runtime.sendMessage({ action: "startScrape", mode: "setup" });
-});
+}
 
-document.getElementById("syncBtn").addEventListener("click", () => {
+function startSyncRecent() {
   chrome.runtime.sendMessage({ action: "startScrape", mode: "sync" });
+}
+
+setupBtn.addEventListener("click", startFullFetch);
+syncBtn.addEventListener("click", startSyncRecent);
+
+replayTourBtn.addEventListener("click", () => {
+  window.RemindInTour?.start({
+    isReplay: true,
+    postCount: state.posts.length,
+    firstFetchPending: needsFirstFetch(),
+    onDone: markTourDone,
+  });
 });
 
 document.getElementById("search").addEventListener("input", (event) => {
@@ -94,7 +116,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
   });
 }
 
-refresh();
+refresh().then(maybeStartTour);
 refreshAccount();
 
 async function refresh() {
@@ -102,6 +124,54 @@ async function refresh() {
   state.shelves = await RemindInDB.getShelves();
   state.sync = await RemindInDB.getSyncState();
   render();
+}
+
+// "Pre-first-fetch" is the only state the dashboard has to hold a hand through:
+// no posts yet and no completed full fetch. The completed fetch already lives in
+// IndexedDB (sync.lastFullSync), so no second flag is needed for it.
+function needsFirstFetch() {
+  return state.posts.length === 0 && !state.sync?.lastFullSync;
+}
+
+async function readTourDone() {
+  if (typeof chrome === "undefined" || !chrome.storage?.local) return null;
+  try {
+    const stored = await chrome.storage.local.get(TOUR_DONE_KEY);
+    return stored[TOUR_DONE_KEY] ?? null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function markTourDone() {
+  if (tourDone === true) return;
+  tourDone = true;
+  if (typeof chrome === "undefined" || !chrome.storage?.local) return;
+  chrome.storage.local.set({ [TOUR_DONE_KEY]: true });
+}
+
+// The walkthrough opens itself exactly once per install. An unset flag belongs
+// to someone who already had a library before this version, so it is left alone.
+async function maybeStartTour() {
+  if (autoTourChecked) return;
+  autoTourChecked = true;
+  if (tourDone !== true) {
+    const stored = await readTourDone();
+    if (tourDone !== true) tourDone = stored;
+  }
+  if (tourDone !== false) return;
+  if (!needsFirstFetch() || state.sync?.status === "running") return;
+  if (!window.RemindInTour?.start) return;
+  // One short beat after the first render lets the sticky header and webfonts
+  // settle, so the spotlight measures the final layout instead of a jumping one.
+  window.setTimeout(() => {
+    if (!needsFirstFetch() || state.sync?.status === "running") return;
+    window.RemindInTour.start({
+      postCount: state.posts.length,
+      firstFetchPending: true,
+      onDone: markTourDone,
+    });
+  }, 400);
 }
 
 // The disconnect line only appears when the extension holds a Google sign-in,
@@ -235,11 +305,27 @@ function render() {
 
 function updateFetchActions() {
   const fetched = Boolean(state.sync?.lastFullSync);
-  const syncBtn = document.getElementById("syncBtn");
-  const setupBtn = document.getElementById("setupBtn");
+  const needsFirst = needsFirstFetch();
   syncBtn.classList.toggle("primary", fetched);
   setupBtn.classList.toggle("primary", !fetched);
   setupBtn.textContent = fetched ? "Scan entire list" : "Fetch all saved posts";
+
+  // Until the backlog exists, Sync recent has nothing to compare against, so it
+  // is disabled and pointed at the full fetch. The pulse marks that full fetch
+  // as the next step even when the walkthrough was skipped.
+  setupBtn.classList.toggle("needs-first-fetch", needsFirst);
+  syncBtn.disabled = needsFirst;
+  if (needsFirst) {
+    syncBtn.setAttribute("aria-disabled", "true");
+    syncBtn.dataset.tip = SYNC_TIP_GUARDED;
+  } else {
+    syncBtn.removeAttribute("aria-disabled");
+    syncBtn.dataset.tip = SYNC_TIP;
+  }
+
+  // A finished full fetch is the other way onboarding ends, so record it even
+  // if the walkthrough was never opened (or was dismissed early).
+  if (fetched) markTourDone();
 }
 
 function renderStatus() {
@@ -343,7 +429,8 @@ function renderLabelList() {
   if (!state.posts.length && !state.shelves.length) {
     libraryEl.appendChild(
       emptyMessage(
-        "No saved posts stored yet. Use Fetch all saved posts, then leave the LinkedIn tab open until the corner panel says the fetch is done."
+        "No saved posts stored yet. Use Fetch all saved posts, then leave the LinkedIn tab open until the corner panel says the fetch is done.",
+        { fetchCta: true }
       )
     );
     return;
@@ -447,7 +534,8 @@ function renderPostList(posts) {
       emptyMessage(
         state.posts.length
           ? "Nothing matches that search."
-          : "No saved posts stored yet. Use Fetch all saved posts, then leave the LinkedIn tab open until the corner panel says the fetch is done."
+          : "No saved posts stored yet. Use Fetch all saved posts, then leave the LinkedIn tab open until the corner panel says the fetch is done.",
+        { fetchCta: !state.posts.length }
       )
     );
     return;
@@ -455,10 +543,24 @@ function renderPostList(posts) {
   libraryEl.appendChild(postGrid(posts));
 }
 
-function emptyMessage(text) {
+function emptyMessage(text, { fetchCta = false } = {}) {
   const empty = document.createElement("div");
   empty.className = "empty";
-  empty.textContent = text;
+  const line = document.createElement("p");
+  line.textContent = text;
+  empty.appendChild(line);
+  // Someone who skipped the walkthrough still gets an obvious primary action
+  // instead of a sentence pointing at a button in the header.
+  if (fetchCta) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "primary empty-fetch";
+    const running = state.sync?.status === "running";
+    button.disabled = running;
+    button.textContent = running ? "Fetching saved posts…" : "Fetch all saved posts";
+    button.addEventListener("click", startFullFetch);
+    empty.appendChild(button);
+  }
   return empty;
 }
 
