@@ -224,7 +224,7 @@ function createPanel(fullScrape) {
         ? "Full fetch. Leave this tab open."
         : "Checking the latest saved posts."
     }</div>
-    <div class="remindin-panel-hint">Don't scroll or click this page while it runs. RemindIn is scrolling it for you, and stray clicks can make it skip posts.<br />Use another tab — just keep this one open.</div>
+    <div class="remindin-panel-hint">Don't scroll or click this page while it runs. RemindIn is scrolling it for you, and stray clicks can make it skip posts.<br />Use another tab - just keep this one open.</div>
   `;
   return panel;
 }
