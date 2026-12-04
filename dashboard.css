@@ -329,6 +329,23 @@ h1 {
   transform: none;
 }
 
+/* The sort button sits near the left of the toolbar, so its bubble grows to the
+   right of the button instead of hanging off the container edge. */
+.tip-left::after {
+  right: auto;
+  left: 0;
+}
+
+/* Once the toolbar wraps, the button moves toward the middle of the row and there
+   is no room on the right, so the bubble hangs left in a slightly tighter box. */
+@media (max-width: 720px) {
+  .tip-left::after {
+    right: 0;
+    left: auto;
+    width: 210px;
+  }
+}
+
 button {
   border: 0;
   background: transparent;
@@ -604,6 +621,47 @@ button.primary:hover,
   margin-left: auto;
   font-size: 13px;
   color: var(--ink);
+}
+
+.sort-toggle {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.sort-toggle:hover {
+  border-color: var(--field-border-focus);
+  color: var(--ink);
+}
+
+.sort-toggle:focus-visible {
+  outline: none;
+  border-color: var(--field-border-focus);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.sort-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: transform 0.18s ease;
+}
+
+/* Longest bar on top reads as "newest first"; flipping the bars vertically is
+   the whole hint, and the tooltip says it in words. */
+.sort-toggle[data-sort="oldest"] svg {
+  transform: scaleY(-1);
 }
 
 #library {

@@ -161,7 +161,13 @@ const RemindInDB = (() => {
       headline: cleanText(incoming.headline) || existing?.headline || "",
       text: text.length >= existingText.length ? text : existingText,
       hashtags,
-      capturedAt: incoming.capturedAt || Date.now(),
+      // Both stamps are "first seen wins": a later pass must not move a post to
+      // the top of the library just because it saw it again.
+      capturedAt: existing?.capturedAt || incoming.capturedAt || Date.now(),
+      // LinkedIn does not print when a post was saved, so content.js derives this
+      // from the order of the saved list. Posts stored before that existed, and
+      // posts saved through the LinkedIn panel, fall back to their capture time.
+      savedAt: existing?.savedAt || incoming.savedAt || incoming.capturedAt || Date.now(),
       source:
         incoming.source && incoming.source !== "legacy"
           ? incoming.source
@@ -228,13 +234,19 @@ const RemindInDB = (() => {
     return next;
   }
 
+  // The library is stored as one flat list and sorted here, so both the service
+  // worker and the dashboard read it newest-saved-first.
+  function savedStamp(post) {
+    return post.savedAt || post.capturedAt || 0;
+  }
+
   async function getAllPosts({ includeRemoved = false } = {}) {
     const db = await openDb();
     const posts = await requestToPromise(
       db.transaction("posts", "readonly").objectStore("posts").getAll()
     );
     const visible = includeRemoved ? posts : posts.filter((post) => !post.removed);
-    visible.sort((a, b) => (b.capturedAt || 0) - (a.capturedAt || 0));
+    visible.sort((a, b) => savedStamp(b) - savedStamp(a));
     return visible;
   }
 

@@ -15,6 +15,12 @@
   const maxIterations = fullScrape ? 200 : 25;
   const maxQuietRounds = fullScrape ? 8 : 4;
   const seen = new Map();
+  // LinkedIn orders saved posts newest-first, and that order is the only "date
+  // saved" signal the page gives. Each card is stamped with a timestamp that runs
+  // backwards from the start of this pass, so the newest saved lands on the
+  // largest value, the oldest on the smallest, and posts saved since the last
+  // pass sit on top of the library.
+  const pass = { startedAt: Date.now(), position: 0 };
 
   const panel = createPanel(fullScrape);
   document.body.appendChild(panel);
@@ -34,7 +40,7 @@
       await clickShowMore();
       await expandSnippets(6);
 
-      const posts = extractPosts(document);
+      const posts = extractPosts(document, pass);
       let added = 0;
       const batch = [];
 
@@ -87,7 +93,7 @@
   }
 })();
 
-function extractPosts(root) {
+function extractPosts(root, pass) {
   const cards = root.querySelectorAll("[data-chameleon-result-urn]");
   const posts = [];
 
@@ -122,7 +128,11 @@ function extractPosts(root) {
       text,
       hashtags: extractHashtags(text),
       capturedAt: Date.now(),
+      // Runs downwards through the pass, so a card further from the top of the
+      // saved list gets an earlier stamp: that is "saved longer ago".
+      savedAt: pass.startedAt - pass.position,
     });
+    pass.position += 1;
   });
 
   return posts;

@@ -10,6 +10,7 @@ To run it while developing, open `chrome://extensions`, turn on **Developer mode
 
 - **Library** — The toolbar icon opens RemindIn. The main screen lists your labels. Open a label to see its posts, or switch to **All posts**.
 - **Search** — The search box matches post text, hashtags, and the author’s name.
+- **Sort by date saved** — The sort button next to the Labels/All posts switch flips the library between newest saved first and oldest saved first. The bars swap ends and the tooltip on the button says which order is showing. LinkedIn does not print when a post was saved, so RemindIn takes the date from the order of your saved list as it reads it: the top card is the most recently saved. The choice is remembered in this browser.
 - **Fetch all saved posts** — Opens your LinkedIn saved-posts page, scrolls it, and stores each card: author, headline, text, hashtags, and link.
 - **Sync recent** — A shorter pass over the latest saved posts. It adds what it sees and does not remove older posts.
 - **Labels** — Create, rename, and delete labels. Each post can use a label you already have, or a new one. Deleting a label leaves the posts in the library as unlabeled.

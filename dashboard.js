@@ -6,6 +6,7 @@ const state = {
   openLabelId: null,
   query: "",
   showRemoved: false,
+  sort: "newest",
 };
 
 const libraryEl = document.getElementById("library");
@@ -26,6 +27,46 @@ const SYNC_TIP = syncBtn.dataset.tip;
 const SYNC_TIP_GUARDED = "Run 'Fetch all saved posts' first to import your backlog.";
 let tourDone = null;
 let autoTourChecked = false;
+
+// The sort choice is a view preference, so it lives next to the theme instead of
+// in IndexedDB with the library. One small button flips it: the bars swap ends and
+// the tooltip names the order that is showing, so nothing else has to be on screen.
+const SORT_KEY = "remindin-sort";
+const sortToggle = document.getElementById("sortToggle");
+
+function readSort() {
+  try {
+    return localStorage.getItem(SORT_KEY) === "oldest" ? "oldest" : "newest";
+  } catch {
+    return "newest";
+  }
+}
+
+function sortName(sort) {
+  return sort === "oldest" ? "oldest saved first" : "newest saved first";
+}
+
+function syncSortToggle() {
+  const other = state.sort === "oldest" ? "newest" : "oldest";
+  const current = sortName(state.sort);
+  const next = sortName(other);
+  sortToggle.dataset.sort = state.sort;
+  sortToggle.dataset.tip = `Showing ${current}. Click to flip to ${next}.`;
+  sortToggle.setAttribute("aria-label", `Sort: ${current}. Click for ${next}.`);
+}
+
+state.sort = readSort();
+syncSortToggle();
+sortToggle.addEventListener("click", () => {
+  state.sort = state.sort === "oldest" ? "newest" : "oldest";
+  try {
+    localStorage.setItem(SORT_KEY, state.sort);
+  } catch {
+    // A blocked store still sorts this view.
+  }
+  syncSortToggle();
+  render();
+});
 
 function syncTopbarState() {
   topbarEl.classList.toggle("is-stuck", window.scrollY > 4);
@@ -150,8 +191,11 @@ function markTourDone() {
   chrome.storage.local.set({ [TOUR_DONE_KEY]: true });
 }
 
-// The walkthrough opens itself exactly once per install. An unset flag belongs
-// to someone who already had a library before this version, so it is left alone.
+// The walkthrough opens itself once: on the first visit after the install. The
+// install handler writes false for that case; an unset flag plus an empty library
+// is the same situation (nothing imported yet, so nothing to lose by watching it).
+// An unset flag is otherwise left alone, so a browser that upgrades with a library
+// already in place never sees it.
 async function maybeStartTour() {
   if (autoTourChecked) return;
   autoTourChecked = true;
@@ -159,18 +203,23 @@ async function maybeStartTour() {
     const stored = await readTourDone();
     if (tourDone !== true) tourDone = stored;
   }
-  if (tourDone !== false) return;
+  const firstVisit = tourDone === false || (tourDone === null && needsFirstFetch());
+  if (!firstVisit) return;
   if (!needsFirstFetch() || state.sync?.status === "running") return;
   if (!window.RemindInTour?.start) return;
   // One short beat after the first render lets the sticky header and webfonts
   // settle, so the spotlight measures the final layout instead of a jumping one.
   window.setTimeout(() => {
     if (!needsFirstFetch() || state.sync?.status === "running") return;
-    window.RemindInTour.start({
+    const started = window.RemindInTour.start({
       postCount: state.posts.length,
       firstFetchPending: true,
       onDone: markTourDone,
     });
+    // The flag is stored as soon as the first-run tour appears, so someone who
+    // closes the tab mid-tour comes back to a quiet dashboard instead of a second
+    // interruption. The "?" button brings the walkthrough back on demand.
+    if (started) markTourDone();
   }, 400);
 }
 
@@ -769,13 +818,26 @@ function closeBook() {
 
 function filteredPosts() {
   const posts = state.posts.filter((post) => !post.reminderOnly);
-  if (!state.query) return posts;
-  return posts.filter((post) => {
-    const haystack = [post.authorName, post.headline, post.text, ...(post.hashtags || [])]
-      .join(" ")
-      .toLowerCase();
-    return haystack.includes(state.query);
-  });
+  if (!state.query) return sortBySaved(posts);
+  return sortBySaved(
+    posts.filter((post) => {
+      const haystack = [post.authorName, post.headline, post.text, ...(post.hashtags || [])]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(state.query);
+    })
+  );
+}
+
+// savedAt is the order of the LinkedIn saved list, taken when the post was first
+// seen. Nothing is mutated on state.posts: sort works on the filtered copy.
+function savedStamp(post) {
+  return post.savedAt || post.capturedAt || 0;
+}
+
+function sortBySaved(posts) {
+  const direction = state.sort === "oldest" ? 1 : -1;
+  return posts.sort((a, b) => direction * (savedStamp(a) - savedStamp(b)));
 }
 
 function postGrid(posts) {
