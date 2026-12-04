@@ -62,12 +62,12 @@ chrome.action.onClicked.addListener(() => {
   });
 });
 
-chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request?.action === "connectCalendar") {
     connectCalendar(sendResponse);
     return true;
   }
-  handleMessage(request)
+  handleMessage(request, sender)
     .then((result) => sendResponse(result))
     .catch((error) => {
       console.error("RemindIn:", request?.action, error);
@@ -171,7 +171,7 @@ function beginInteractiveAuth(sendResponse) {
   });
 }
 
-async function handleMessage(request) {
+async function handleMessage(request, sender) {
   switch (request.action) {
     case "openDashboard":
       await openDashboard();
@@ -331,6 +331,23 @@ async function handleMessage(request) {
       });
       notifyLibraryUpdated();
       return { ok: true };
+    case "finishScrape": {
+      // A finished pass leaves the saved-posts page scrolled to the very end with
+      // a long trail of clicks behind it, and LinkedIn can stop answering that
+      // tab afterwards, so there is nothing worth keeping. The library comes to
+      // the front first, then the tab that ran the pass is closed.
+      const tabId = sender?.tab?.id;
+      await openDashboard();
+      if (tabId == null) return { ok: true, closed: false };
+      // Let this reply reach the page before its tab disappears: the content
+      // script reads `closed` to decide whether it should try window.close().
+      setTimeout(() => {
+        chrome.tabs.remove(tabId).catch((error) => {
+          console.error("RemindIn: could not close the saved-posts tab", error);
+        });
+      }, 300);
+      return { ok: true, closed: true };
+    }
     default:
       return { ok: false, error: "Unknown action" };
   }

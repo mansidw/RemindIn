@@ -478,7 +478,7 @@ function renderLabelList() {
   if (!state.posts.length && !state.shelves.length) {
     libraryEl.appendChild(
       emptyMessage(
-        "No saved posts stored yet. Use Fetch all saved posts, then leave the LinkedIn tab open until the corner panel says the fetch is done.",
+        "No saved posts stored yet. Use Fetch all saved posts. When the pass ends, the LinkedIn tab closes itself and this page fills in.",
         { fetchCta: true }
       )
     );
@@ -583,7 +583,7 @@ function renderPostList(posts) {
       emptyMessage(
         state.posts.length
           ? "Nothing matches that search."
-          : "No saved posts stored yet. Use Fetch all saved posts, then leave the LinkedIn tab open until the corner panel says the fetch is done.",
+          : "No saved posts stored yet. Use Fetch all saved posts. When the pass ends, the LinkedIn tab closes itself and this page fills in.",
         { fetchCta: !state.posts.length }
       )
     );

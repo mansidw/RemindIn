@@ -251,11 +251,16 @@ function showDone(panel, count, fullScrape) {
 
   const status = document.createElement("div");
   status.className = "remindin-panel-status";
+  status.setAttribute("role", "status");
   status.textContent = fullScrape ? "All saved posts stored." : "Recent posts stored.";
 
   const countNode = document.createElement("div");
   countNode.className = "remindin-panel-count";
   countNode.textContent = `${count} posts`;
+
+  const note = document.createElement("div");
+  note.className = "remindin-panel-note";
+  note.textContent = "Opening your library and closing this tab.";
 
   const button = document.createElement("button");
   button.type = "button";
@@ -265,8 +270,20 @@ function showDone(panel, count, fullScrape) {
     send({ action: "openDashboard" });
   });
 
-  panel.append(title, status, countNode, button);
-  send({ action: "openDashboard" });
+  panel.append(title, status, countNode, note, button);
+  // This page ends the pass scrolled to the bottom, with LinkedIn still not
+  // answering some of its own controls, so the worker closes it and puts the
+  // library in front. The button above stays for the case where that reply
+  // never arrives and the tab is still here.
+  send({ action: "finishScrape", mode: fullScrape ? "setup" : "sync" }).then((result) => {
+    // No reply means the worker is gone, and ok:false means the library could
+    // not be opened. Either way this page stays: closing it would leave nothing
+    // in front of the person.
+    if (!result?.ok || result.closed) return;
+    // The library did open, but the worker had no tab id to close, so the page
+    // tries on its own: a tab the extension opened may close itself.
+    window.close();
+  });
 }
 
 function send(message) {

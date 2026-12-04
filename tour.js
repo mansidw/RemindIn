@@ -27,8 +27,8 @@
         selector: SELECTORS.fetchAll,
         title: fresh ? "Import your saved posts" : "Scan the whole list",
         body: fresh
-          ? "Start here. This imports every post you have saved on LinkedIn. Leave the LinkedIn tab open: a panel in its corner shows the progress, and closing the tab early stops the fetch."
-          : "This re-reads your whole LinkedIn saved list. It takes longer than Sync recent, and it is the only way RemindIn notices posts you unsaved.",
+          ? "Start here. This imports every post you have saved on LinkedIn. Leave the LinkedIn tab open: a panel in its corner shows the progress, and closing the tab early stops the fetch. It closes itself when the pass is done and brings you back here."
+          : "This re-reads your whole LinkedIn saved list. It takes longer than Sync recent, and it is the only way RemindIn notices posts you unsaved. The tab closes itself when the pass is done.",
         // On a first run the highlighted button is the whole point, so a real
         // click on it both starts the fetch and ends the tour.
         completeOnTargetClick: fresh,

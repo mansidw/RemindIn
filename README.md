@@ -37,10 +37,10 @@ To run it while developing, open `chrome://extensions`, turn on **Developer mode
 1. Sign in to LinkedIn in that browser.
 2. Click the RemindIn icon.
 3. Click **Fetch all saved posts**.
-4. Leave that LinkedIn tab open until the corner panel says the fetch is done. Do not scroll or click that page while it runs: RemindIn scrolls it for you, and stray clicks can make it skip posts. Use another tab instead; this one only has to stay open.
-5. Come back to the library. Posts that have no label yet are under **Unlabeled**.
+4. Leave that LinkedIn tab open until the corner panel says the pass is done. Do not scroll or click that page while it runs: RemindIn scrolls it for you, and stray clicks can make it skip posts. Use another tab instead; this one only has to stay open.
+5. When the pass ends, that tab closes itself and the library comes to the front. Posts that have no label yet are under **Unlabeled**.
 
-**Sync recent** checks the top of the saved-posts list. After the first full fetch, that button stays the everyday action and the longer one is labeled **Scan entire list**. It uses the same panel and the same rule: leave that page alone until the panel says it is done. Only a finished full fetch can mark posts that never appeared as no longer saved. An hourly nudge can suggest a sync. It does not scrape in the background.
+**Sync recent** checks the top of the saved-posts list. After the first full fetch, that button stays the everyday action and the longer one is labeled **Scan entire list**. It uses the same panel, the same rule, and the same ending: leave that page alone until the panel says it is done, then it closes itself. Only a finished full fetch can mark posts that never appeared as no longer saved. An hourly nudge can suggest a sync. It does not scrape in the background.
 
 Posts you added with **Add to calendar** or **Reminder set** are kept even if they never appear on LinkedIn’s saved-posts page.
 
@@ -112,6 +112,7 @@ Chrome wakes RemindIn at the reminder time with an alarm. If Chrome was closed a
 - The post text goes to the proxy Worker on Cloudflare, which forwards it to Groq. Your Google token goes to the Worker to be checked, never to Groq, and your library stays in this browser.
 - Posts and labels are stored only in this browser.
 - A full fetch stops after several scrolls in a row add nothing new, or after a fixed number of scrolls. It does not receive a complete count from LinkedIn.
+- A finished pass closes its own LinkedIn tab and brings the library forward, because that page is left scrolled to the end and can stop answering. A pass that finds no posts keeps the tab open, so its message can be read.
 - The first fetch can take several minutes. Sync recent is shorter and only covers the top of the list.
 - After you reload the extension, refresh LinkedIn tabs that were already open. Until you do, the feed button cannot reach RemindIn and says so.
 - Add to calendar uses the Google account you approve the first time. A later click does not ask you to sign in again unless that access is revoked.
