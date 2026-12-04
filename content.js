@@ -217,13 +217,14 @@ function createPanel(fullScrape) {
   panel.id = "remindin-panel";
   panel.innerHTML = `
     <div class="remindin-panel-title">RemindIn</div>
-    <div class="remindin-panel-status">Starting…</div>
+    <div class="remindin-panel-status" role="status">Starting…</div>
     <div class="remindin-panel-count">0 posts</div>
     <div class="remindin-panel-note">${
       fullScrape
         ? "Full fetch. Leave this tab open."
         : "Checking the latest saved posts."
     }</div>
+    <div class="remindin-panel-hint">Don't scroll or click this page while it runs. RemindIn is scrolling it for you, and stray clicks can make it skip posts.<br />Use another tab — just keep this one open.</div>
   `;
   return panel;
 }
@@ -231,11 +232,15 @@ function createPanel(fullScrape) {
 function setPanel(panel, status, count, isError) {
   const statusNode = panel.querySelector(".remindin-panel-status");
   const countNode = panel.querySelector(".remindin-panel-count");
+  const hintNode = panel.querySelector(".remindin-panel-hint");
   if (statusNode) {
     statusNode.textContent = status;
     statusNode.classList.toggle("is-error", Boolean(isError));
   }
   if (countNode) countNode.textContent = `${count} posts`;
+  // "Leave this page alone" only holds while the pass is running. Once it stops
+  // with an error there is nothing left to leave alone, so the line goes away.
+  if (hintNode) hintNode.hidden = Boolean(isError);
 }
 
 function showDone(panel, count, fullScrape) {

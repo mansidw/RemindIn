@@ -40,6 +40,18 @@
   color: #667085;
 }
 
+/* The instruction line. A hairline above it separates "what is happening" from
+   "what you should do", so the rule does not read as another progress figure.
+   No display property here, so the hidden attribute still removes it. */
+.remindin-panel-hint {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e4e7ec;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #475467;
+}
+
 .remindin-panel-button {
   margin-top: 10px;
   width: 100%;

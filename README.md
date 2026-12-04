@@ -37,10 +37,10 @@ To run it while developing, open `chrome://extensions`, turn on **Developer mode
 1. Sign in to LinkedIn in that browser.
 2. Click the RemindIn icon.
 3. Click **Fetch all saved posts**.
-4. Leave that LinkedIn tab open until the corner panel says the fetch is done.
+4. Leave that LinkedIn tab open until the corner panel says the fetch is done. Do not scroll or click that page while it runs: RemindIn scrolls it for you, and stray clicks can make it skip posts. Use another tab instead; this one only has to stay open.
 5. Come back to the library. Posts that have no label yet are under **Unlabeled**.
 
-**Sync recent** checks the top of the saved-posts list. After the first full fetch, that button stays the everyday action and the longer one is labeled **Scan entire list**. Only a finished full fetch can mark posts that never appeared as no longer saved. An hourly nudge can suggest a sync. It does not scrape in the background.
+**Sync recent** checks the top of the saved-posts list. After the first full fetch, that button stays the everyday action and the longer one is labeled **Scan entire list**. It uses the same panel and the same rule: leave that page alone until the panel says it is done. Only a finished full fetch can mark posts that never appeared as no longer saved. An hourly nudge can suggest a sync. It does not scrape in the background.
 
 Posts you added with **Add to calendar** or **Reminder set** are kept even if they never appear on LinkedIn’s saved-posts page.
 
