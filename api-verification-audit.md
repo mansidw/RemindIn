@@ -41,7 +41,7 @@ reviewer clicking through finds them by heading, not by archaeology.
 
 | # | Checklist row | Status | Section that satisfies it |
 |---|---|---|---|
-| 13 | Data access: what raw and aggregated/anonymised data is accessed | FIXED | "From Google, after you connect Calendar": an access token, a refresh token, and the ids of events RemindIn creates, plus an explicit "no name, no email, no profile". The aggregated/anonymised half was implicit, so line 229 now states that RemindIn creates **no aggregated, anonymised, or derived dataset** from anything Google returns. |
+| 13 | Data access: what raw and aggregated/anonymised data is accessed | FIXED | "From Google, after you connect Calendar": an access token, a refresh token, and the ids of events RemindIn creates, plus an explicit "no name, no email, no profile". The aggregated/anonymised half was implicit, so a new paragraph after "What is sent to Google" (lines 233–236) now states that RemindIn reads no calendar, no other event, and no calendar list, and creates **no aggregated, anonymised, or derived dataset** from anything Google returns. |
 | 14 | Data use | OK | "Google user data": the scope "is used to create and delete an event on the primary calendar of the account you approve, and for nothing else." |
 | 15 | Data transfer: what is shared, with whom | OK | "Who it is shared with (third parties)": Google, Cloudflare (Worker, stores neither tokens nor post text), Groq (post text only), the site host, Google Fonts, and an explicit "No one else." |
 | 16 | Data protection | OK | "Security": HTTPS-only hosts, tokens in extension storage rather than a page-readable cookie, the client secret kept on the Worker instead of in the package, and an honest residual-risk sentence. |
@@ -208,9 +208,9 @@ screen's App name must read **RemindIn**, matching the store listing and the pol
 - Created `verification-video-script.md` (it did not exist; the earlier draft never landed). Nine
   shots, 4:20, each annotated with the checklist row it proves, plus contingencies, a do-not-say
   list, and a pre-record checklist.
-- `site/privacy/index.html` line 229: added the explicit statement that RemindIn creates no
-  aggregated, anonymised, or derived dataset from Google user data, and reads no calendar, other
-  event, or calendar list. This closes the only wording gap I found against row 13.
+- `site/privacy/index.html` lines 233–236: a new paragraph stating that RemindIn reads no calendar,
+  no other event, and no calendar list, and creates no aggregated, anonymised, or derived dataset
+  from Google user data. This closes the only wording gap I found against row 13.
 - Nothing else needed code changes. Nothing in the reply above overstates the code: every claim
   maps to `manifest.json`, `background.js`, or a section of the published policy.
 
