@@ -99,3 +99,11 @@ remindin_proxy/.wrangler/
 remindin_proxy/.venv/
 remindin_proxy/.venv-workers/
 remindin_proxy/__pycache__/
+# The rules above are pinned to one folder name. The worker folder has also been
+# called savedin_proxy/, so match by filename too: a rename must not quietly
+# start tracking a live secret.
+.dev.vars
+.dev.vars.*
+# ...but the placeholder template is meant to be committed.
+!.dev.vars.example
+.wrangler/

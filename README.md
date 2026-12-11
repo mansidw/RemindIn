@@ -28,8 +28,8 @@ To run it while developing, open `chrome://extensions`, turn on **Developer mode
 2. Open Chrome or Brave and go to `chrome://extensions/`.
 3. Turn on **Developer mode**.
 4. Click **Load unpacked** and select this folder.
-5. Point the extension at the proxy Worker in `remindin_proxy/`. The Groq key and the Google client secret live there, not in this folder. Deploy it once as described in [remindin_proxy/README.md](remindin_proxy/README.md), then set `REMINDIN_PROXY_BASE` in `proxy.js` to the Worker URL. The checked-in value is the maintainer’s Worker; use your own if you run your own copy. Reading a deadline needs a Google sign-in, because the Worker only spends Groq quota for a user whose token it has checked.
-6. Connect Google Calendar once. In [Google Cloud Console](https://console.cloud.google.com/), create a project, enable the Google Calendar API, and configure the OAuth consent screen. Add the Gmail account you will test with as a test user. Create an OAuth client of type **Web application**. Under Authorized redirect URIs, add `https://<extension-id>.chromiumapp.org/` using the ID shown for RemindIn on `chrome://extensions/`, including the final slash. Paste that client ID into `oauth2.client_id` in `manifest.json`. Set the client secret on the Worker instead of in this folder: `npx wrangler secret put REMINDIN_GOOGLE_CLIENT_SECRET`, run inside `remindin_proxy/`. The extension never sees the secret. A Chrome Extension client uses a custom redirect scheme that Google now rejects.
+5. Point the extension at a proxy Worker. **The Worker is not in this repository.** It holds the Groq key and the Google client secret, so neither sits in this folder. The checked-in value in `proxy.js` is the maintainer’s Worker, which works as it is; if you run your own copy, deploy your own Worker and put its URL there instead. A Worker of your own has to do three things the extension expects: check the Google token it is handed, add the client secret to the token exchange at `/auth/google`, and forward post text to Groq at `/api/parse-post`. Reading a deadline needs a Google sign-in, because the Worker only spends Groq quota for a user whose token it has checked.
+6. Connect Google Calendar once. In [Google Cloud Console](https://console.cloud.google.com/), create a project, enable the Google Calendar API, and configure the OAuth consent screen. Add the Gmail account you will test with as a test user. Create an OAuth client of type **Web application**. Under Authorized redirect URIs, add `https://<extension-id>.chromiumapp.org/` using the ID shown for RemindIn on `chrome://extensions/`, including the final slash. Paste that client ID into `oauth2.client_id` in `manifest.json`. Set the client secret on the Worker instead of in this folder: `npx wrangler secret put REMINDIN_GOOGLE_CLIENT_SECRET`, run inside your Worker project. The Worker needs a Groq API key set the same way. The extension never sees either value. A Chrome Extension client uses a custom redirect scheme that Google now rejects.
 7. Reload the extension, then refresh any LinkedIn tab that was already open. An already-open LinkedIn tab keeps the previous copy of RemindIn until you refresh it.
 
 ### Bring in posts you already saved on LinkedIn
@@ -101,8 +101,7 @@ Chrome wakes RemindIn at the reminder time with an alarm. If Chrome was closed a
 - `db.js` — IndexedDB store used by the service worker and the library page.
 - `deadline.js` — How a deadline is described in the library and the panel.
 - `llm.js` — Asks the proxy Worker to read the deadline from the post, sending the Google token from the Calendar sign-in.
-- `proxy.js` — The proxy Worker URL. The Groq key and the Google client secret are not in this folder.
-- `remindin_proxy/` — The Cloudflare Python Worker the extension calls. It verifies the Google token, adds the client secret to the token exchange, and pins the Groq model.
+- `proxy.js` — The proxy Worker URL, and the only place a Worker address is set. The Groq key and the Google client secret live on that Worker, not in this folder. The Worker itself is not part of this repository; step 5 lists what it has to do. The published one also pins the Groq model, so a client cannot ask for an expensive one.
 - `images/icon16.png`, `images/icon48.png`, `images/icon128.png` — Toolbar and notification icons.
 
 ## Notes
@@ -121,4 +120,9 @@ Chrome wakes RemindIn at the reminder time with an alarm. If Chrome was closed a
 
 ## License
 
-MIT License — Feel free to modify and use as you like.
+MIT License — Feel free to modify and use as you like. The full text is in [`LICENSE`](LICENSE).
+
+Copyright (c) 2026 Mansi Dwivedi.
+
+That grant covers the code. The RemindIn name and icon are not part of it, so a fork should ship under its own name.
+
