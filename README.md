@@ -1,5 +1,7 @@
 # RemindIn
 
+Link to the extension directly - https://chromewebstore.google.com/detail/remindin/afnklbkjifkbjmnmelbicpoobhhbnhln?authuser=0&hl=en-GB
+
 RemindIn is a Chrome extension that keeps your LinkedIn posts in this browser, lets you file them under labels, and reminds you once about a job, hackathon, or competition you meant to come back to.
 
 LinkedIn’s own Save and RemindIn’s library are separate. A post can sit in RemindIn even when you never click Save on LinkedIn.
